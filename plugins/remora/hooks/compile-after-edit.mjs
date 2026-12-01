@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 /**
- * PostToolUse hook: after Claude edits a JSON file inside a Remora project, run `remora compile` and
- * hand any errors back to Claude, so a broken config is fixed in the same turn instead of surfacing
- * at the next run.
+ * PostToolUse hook: after Claude edits a JSON file inside a Remora project, run
+ * `npx @forzalabs/remora compile` and hand any errors back to Claude, so a broken config is fixed in
+ * the same turn instead of surfacing at the next run.
  *
- * Silent (exit 0) whenever there is nothing to say: the file is not part of a Remora project, the
- * CLI is not installed, or the project compiles. Exit 2 puts stderr in front of Claude.
+ * Silent (exit 0) whenever there is nothing to say: the file is not part of a Remora project, npx
+ * cannot fetch the CLI in time, or the project compiles. Exit 2 puts stderr in front of Claude.
  *
  * Node builtins only, so the plugin needs no install step.
  */
@@ -39,12 +39,8 @@ const findProjectFolder = filePath => {
     }
 }
 
-/** A local install wins over a global one, so the project compiles with the CLI it pins. */
-const findCli = projectRoot => {
-    const bin = process.platform === 'win32' ? 'remora.cmd' : 'remora'
-    const local = join(projectRoot, 'node_modules', '.bin', bin)
-    return existsSync(local) ? local : bin
-}
+/** npx runs the latest published CLI, or the project's own install if it pins one. */
+const NPX = process.platform === 'win32' ? 'npx.cmd' : 'npx'
 
 /** The errors out of `compile --json`, one JSON object per line; anything else on stdout is skipped. */
 const collectErrors = stdout => {
@@ -76,7 +72,7 @@ const main = () => {
     if (relative(projectFolder, filePath).split(sep).some(part => part.startsWith('.'))) return 0
 
     const projectRoot = dirname(projectFolder)
-    const result = spawnSync(findCli(projectRoot), ['compile', '--json'], {
+    const result = spawnSync(NPX, ['--yes', '@forzalabs/remora', 'compile', '--json'], {
         cwd: projectRoot,
         encoding: 'utf-8',
         timeout: COMPILE_TIMEOUT_MS,
@@ -84,7 +80,7 @@ const main = () => {
         env: { REMORA_RUNTIME_CONTEXT: 'cli', ...process.env }
     })
 
-    // Not installed, or did not finish: nothing reliable to report.
+    // npx missing, or did not finish: nothing reliable to report.
     if (result.error || result.status === null || result.status === 0) return 0
 
     const errors = collectErrors(result.stdout ?? '')
@@ -92,9 +88,9 @@ const main = () => {
         ? errors.join('\n')
         : [result.stdout, result.stderr].filter(Boolean).join('\n').trim()
 
-    const report = `remora compile failed after editing ${relative(projectRoot, filePath)}:\n${body}`
+    const report = `npx @forzalabs/remora compile failed after editing ${relative(projectRoot, filePath)}:\n${body}`
     process.stderr.write(report.length > MAX_REPORT_CHARS
-        ? `${report.slice(0, MAX_REPORT_CHARS)}\n… (truncated, run remora compile for the rest)\n`
+        ? `${report.slice(0, MAX_REPORT_CHARS)}\n… (truncated, run npx @forzalabs/remora compile for the rest)\n`
         : `${report}\n`)
     return 2
 }

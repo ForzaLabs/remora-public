@@ -22,12 +22,12 @@
         },
         "dimensions": {
             "type": "array",
-            "description": "Dimensions for the producer. May be left empty and filled in by 'remora discover', which reads them from the source; nothing can run or sample a producer that still declares none",
+            "description": "Dimensions for the producer. May be left empty and filled in by 'npx @forzalabs/remora discover', which reads them from the source; nothing can run or sample a producer that still declares none",
             "items": { "$ref": "#/definitions/dimension" }
         },
         "settings": {
             "type": "object",
-            "description": "Settings for the producer",
+            "description": "Settings for the producer. Any string in them can read an environment variable as ${VAR}, in whole or in part, with ${VAR:-default} for a fallback and $${ for a literal ${. The older {VAR} form is not read here.",
             "properties": {
                 "sqlTable": {
                     "type": "string",
@@ -35,11 +35,11 @@
                 },
                 "direct": {
                     "type": "boolean",
-                    "description": "If true, no view is created on the producer side due to permission limitations"
+                    "description": "Deprecated: does nothing. 'compile' warns on it and 'npx @forzalabs/remora migrate' removes it."
                 },
                 "fileKey": {
                     "type": "string",
-                    "description": "For S3/local sources: the file key/path that identifies the file to read. For HTTP API sources: the API endpoint path (e.g., '/api/v1/users')"
+                    "description": "For S3/local sources: the file key/path that identifies the file to read, e.g. 'claims_%.csv' or '${INBOX}/claims.csv'. For HTTP API sources: the API endpoint path (e.g., '/api/v1/users')"
                 },
                 "fileType": {
                     "type": "string",
@@ -156,9 +156,37 @@
                 }
             ]
         },
+        "environments": {
+            "type": "object",
+            "description": "Overrides for this producer, one per environment name. When REMORA_ENV names one, it is merged over the rest of the producer: objects such as 'settings' merge key by key, anything else (e.g. 'dimensions') is replaced. A producer with no block for the active environment loads as written. 'npx @forzalabs/remora compile' checks every environment, each producer against its source's variant.",
+            "propertyNames": {
+                "pattern": "^[A-Za-z0-9_-]+$"
+            },
+            "additionalProperties": {
+                "type": "object",
+                "description": "What this environment changes. Only the keys written here differ from the base producer.",
+                "additionalProperties": false,
+                "properties": {
+                    "description": {
+                        "type": "string"
+                    },
+                    "source": {
+                        "$ref": "#/properties/source"
+                    },
+                    "dimensions": {
+                        "$ref": "#/properties/dimensions"
+                    },
+                    "settings": {
+                        "type": "object",
+                        "description": "Merged key by key over the base settings."
+                    }
+                }
+            }
+        },
         "_version": {
             "type": "number",
-            "description": "Version number of the producer configuration"
+            "description": "Deprecated: nothing reads it. `remora migrate` removes it.",
+            "deprecated": true
         }
     },
     "definitions": {
@@ -281,7 +309,7 @@
                 },
                 "mask": {
                     "type": "string",
-                    "description": "Masking type to apply to this dimension. Predefined values: 'hash' (replaces with a hashed value), 'mask' (replaces characters with a mask character), 'crypt' (encrypts the value), 'random' (replaces with a random value), 'seeded-random' (replaces with a random value generated from a seed), 'none' (no masking). You can also use environment variables by using the {your-env-var} notation or any custom string value.",
+                    "description": "Masking type to apply to this dimension. Predefined values: 'hash' (replaces with a hashed value), 'mask' (replaces characters with a mask character), 'crypt' (encrypts the value), 'random' (replaces with a random value), 'seeded-random' (replaces with a random value generated from a seed), 'none' (no masking). It can also read an environment variable as ${VAR}, or be any custom string value.",
                     "examples": [
                         "hash",
                         "mask",
@@ -289,7 +317,7 @@
                         "random",
                         "seeded-random",
                         "none",
-                        "{REMORA_MASK_IN_DEV}"
+                        "${REMORA_MASK_IN_DEV}"
                     ]
                 },
                 "sourceFilename": {
@@ -368,7 +396,7 @@
                 "usage": {
                     "type": "string",
                     "enum": ["display", "comp", "comp-3"],
-                    "description": "How the source system STORES this field, as a COBOL copybook's USAGE clause declares it. Written by 'remora import-copybook'. 'display' is characters and is the only one a positional read can address; 'comp' (binary) and 'comp-3' (packed decimal) hold their digits as bytes and are rejected at compile, naming the field, so the feed is converted to display before it is sent rather than read as NaN.",
+                    "description": "How the source system STORES this field, as a COBOL copybook's USAGE clause declares it. Written by 'npx @forzalabs/remora import-copybook'. 'display' is characters and is the only one a positional read can address; 'comp' (binary) and 'comp-3' (packed decimal) hold their digits as bytes and are rejected at compile, naming the field, so the feed is converted to display before it is sent rather than read as NaN.",
                     "examples": ["comp-3"]
                 },
                 "naming": {
@@ -626,6 +654,33 @@
             "settings": {
                 "fileKey": "/api/v1/users",
                 "fileType": "JSON"
+            },
+            "_version": 1
+        },
+        {
+            "name": "claims",
+            "description": "Reads the claims table; with REMORA_ENV=dev, a sample file of the same rows",
+            "source": "warehouse",
+            "dimensions": [
+                {
+                    "name": "claim_id",
+                    "type": "string",
+                    "pk": true
+                },
+                {
+                    "name": "amount",
+                    "type": "number"
+                }
+            ],
+            "settings": {
+                "sqlTable": "billing.claims",
+                "fileKey": "claims.csv",
+                "fileType": "CSV"
+            },
+            "environments": {
+                "dev": {
+                    "source": "local_samples"
+                }
             },
             "_version": 1
         }

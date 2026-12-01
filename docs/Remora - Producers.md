@@ -24,8 +24,7 @@ All producers follow this basic structure:
   "description": "Producer description",
   "source": "source-name",
   "settings": {/* extraction settings */ },
-  "dimensions": [/* field definitions */ ],
-  "_version": 1
+  "dimensions": [/* field definitions */ ]
 }
 ```
 
@@ -38,6 +37,50 @@ All producers follow this basic structure:
 | `aws-redshift` | SQL tables/views | Data warehousing, analytics, structured data |
 | `delta-share` | Shared datasets | Cross-organization data sharing |
 | `http-api` | REST API responses | External services, SaaS integrations |
+
+### **Environment Variables in Settings**
+
+Any string in `settings` can read an environment variable as `${VAR}`, in whole or in part, the same
+way a source's `authentication` does (see the Sources guide):
+
+```json
+{
+  "settings": {
+    "fileKey": "${INBOX}/claims_%.csv",
+    "fileType": "CSV",
+    "delimiter": "${CLAIMS_DELIMITER:-,}"
+  }
+}
+```
+
+`${VAR:-default}` gives a fallback and `$${` is a literal `${`. A variable that is not set, with no
+default, fails `npx @forzalabs/remora compile` and the run, naming it and the setting. References are resolved when
+the producer is read, never stored in the loaded configuration. The older `{VAR}` form is not read in
+`settings`. A dimension's `mask` reads a variable the same way, e.g. `"mask": "${MASK_MODE}"`.
+
+### **Per-Environment Overrides**
+
+A producer can carry `environments`, like a source: when `REMORA_ENV` names one, that block is
+merged over the producer. `settings` merges key by key; `source`, `dimensions` and `description` are
+replaced. `name` cannot change.
+
+```json
+{
+  "name": "claims",
+  "source": "warehouse",
+  "settings": { "sqlTable": "billing.claims", "fileKey": "claims.csv", "fileType": "CSV" },
+  "dimensions": [{ "name": "claim_id", "type": "string", "pk": true }],
+  "environments": {
+    "dev": { "source": "local-samples" }
+  }
+}
+```
+
+A producer may set `sqlTable` and `fileKey` together: a SQL source reads `sqlTable`, a file source
+reads `fileKey` (and `fileType`). This is how a producer survives its source switching between SQL
+and files per environment, whether the switch is in the producer's `environments` (as above) or in
+the source's. `npx @forzalabs/remora compile` checks every environment, each producer against its source's
+variant in that environment.
 
 ---
 
@@ -58,8 +101,7 @@ File-based producers work with local files or S3 storage, supporting various fil
     "fileType": "CSV",
     "delimiter": ",",
     "hasHeaderRow": true},
-  "dimensions": [/* field definitions */ ],
-  "_version": 1
+  "dimensions": [/* field definitions */ ]
 }
 ```
 
@@ -707,7 +749,7 @@ If a feed arrives unconverted:
 | A record still in EBCDIC | No column reads as itself: text fields hold unrelated characters and numeric ones fail on them. Sample a first delivery before trusting it. |
 | `RECFM=FB`, no newlines | The whole file reads as one very long line, so only the first record's columns land anywhere. |
 | `RECFM=VB`, no newlines | The same, and each record's four RDW bytes shift every position after them. |
-| A `COMP-3` or `COMP` field | `remora compile` fails, naming the dimension and the conversion the feed needs. [`import-copybook`](#importing-a-cobol-copybook) writes `"usage": "comp-3"` (or `"comp"`) on such a field for exactly that reason: once the conversion job expands it, delete `usage` and the producer compiles. |
+| A `COMP-3` or `COMP` field | `npx @forzalabs/remora compile` fails, naming the dimension and the conversion the feed needs. [`import-copybook`](#importing-a-cobol-copybook) writes `"usage": "comp-3"` (or `"comp"`) on such a field for exactly that reason: once the conversion job expands it, delete `usage` and the producer compiles. |
 
 `COMP-1` and `COMP-2` (floating point) are not supported, converted or not: `import-copybook` refuses a copybook that declares one rather than writing a field that cannot be read.
 
@@ -719,10 +761,10 @@ A fixed-width feed unloaded from a mainframe comes with a COBOL copybook, and th
 
 ```bash
 # Write remora/producers/p_orders.json from the copybook
-remora import-copybook ./layouts/ORDERS.cpy -n p_orders
+npx @forzalabs/remora import-copybook ./layouts/ORDERS.cpy -n p_orders
 
 # Without -n, the producer is named after the copybook file ("ORDERS.cpy" -> "p_orders")
-remora import-copybook ./layouts/ORDERS.cpy
+npx @forzalabs/remora import-copybook ./layouts/ORDERS.cpy
 ```
 
 The parse is deterministic, never inferred: level numbers, `PIC` clauses, `USAGE`, `OCCURS` (fixed and `DEPENDING ON`) and `REDEFINES`. **Every `position` is computed from the PIC widths**, so no offset is transcribed by hand — which is the point of the command on a layout of several hundred fields.
@@ -743,11 +785,11 @@ Names are the copybook's own: `ORD-TOTAL-AMT` becomes `ordTotalAmt`, and a name 
 
 Both source formats are read: a fixed-format copybook (sequence numbers in columns 1-6, an indicator in column 7, text in columns 8-72) and a free-format one. Comment lines are skipped.
 
-**The feed still has to arrive as display characters**, as every mainframe unload does — see [Mainframe unloads](#mainframe-unloads). A `COMP-3` or `COMP` field is emitted with its `usage` recorded (`"usage": "comp-3"`) and `remora compile` rejects it by name, so the conversion job expands the field; the `usage` property is then removed and the producer compiles.
+**The feed still has to arrive as display characters**, as every mainframe unload does — see [Mainframe unloads](#mainframe-unloads). A `COMP-3` or `COMP` field is emitted with its `usage` recorded (`"usage": "comp-3"`) and `npx @forzalabs/remora compile` rejects it by name, so the conversion job expands the field; the `usage` property is then removed and the producer compiles.
 
 A clause the importer cannot read **fails, naming the copybook line**, rather than producing a layout that is nearly right: a field read from the wrong column holds a plausible value that no run and no validation can catch. `OCCURS DEPENDING ON` inside another repeating group, a `PIC` using `P`, `COMP-1`/`COMP-2`, level 66 `RENAMES`, a `REDEFINES` of an item declared after it or wider than it across its occurrences, and a second record description in one copybook are all refused this way. Read each record type of a mixed file with its own producer and a [`recordSelector`](#mixed-record-types-hdt).
 
-The written producer points at a placeholder source and file: set `source` and `settings.fileKey`, then run `remora compile` and `remora sample` to check the positions against a real line.
+The written producer points at a placeholder source and file: set `source` and `settings.fileKey`, then run `npx @forzalabs/remora compile` and `npx @forzalabs/remora sample` to check the positions against a real line.
 
 ### **Whitespace and Padding**
 
@@ -783,7 +825,7 @@ Three things are worth knowing before turning it off:
   trimming off, the row parser stops trimming the row, and each dimension that still wants it trims
   its own value — a quoted one included.
 
-A sample, a preview and a run all read a value the same way, so `remora sample` shows what the run
+A sample, a preview and a run all read a value the same way, so `npx @forzalabs/remora sample` shows what the run
 will produce.
 
 ### **File Pattern Matching**
@@ -903,8 +945,7 @@ For Excel files, `startRow` and `startColumn` (both 1-indexed) let you skip lead
       "name": "registration_date",
       "type": "datetime"
     }
-  ],
-  "_version": 1
+  ]
 }
 ```
 
@@ -939,8 +980,7 @@ For Excel files, `startRow` and `startColumn` (both 1-indexed) let you skip lead
       "name": "session_id",
       "type": "string"
     }
-  ],
-  "_version": 1
+  ]
 }
 ```
 
@@ -959,10 +999,9 @@ SQL-based producers work with database sources like Redshift, providing structur
   "description": "SQL-based data producer",
   "source": "redshift-warehouse",
   "settings": {
-    "sqlTable": "customers",
-    "direct": true},
-  "dimensions": [/* field definitions */ ],
-  "_version": 1
+    "sqlTable": "customers"
+  },
+  "dimensions": [/* field definitions */ ]
 }
 ```
 
@@ -971,14 +1010,13 @@ SQL-based producers work with database sources like Redshift, providing structur
 | Property | Required | Description | Example |
 | --- | --- | --- | --- |
 | `sqlTable` | ✅ | Database table name, `table` or `schema.table` | `"customers"`, `"analytics.sales_summary"` |
-| `direct` | ❌ | Query the source directly as read-only (no view/DDL is created either way) | `true`, `false` (default) |
 | `disablePushdown` | ❌ | Stop the run's filters and record limit being sent to the server as a `WHERE` and a `LIMIT`, so the whole table is read and narrowed locally. Both still apply either way — this only costs bandwidth | `true`, `false` (default) |
 
 `sqlTable` is the only way to say where a SQL producer reads. A hand-written statement is not accepted: Remora builds the statement itself, from the table and the producer's own dimensions, so what a producer reads is always what it declares.
 
 ### **Filter and Limit Pushdown**
 
-A consumer's filters, the filters an API or queue request carries, and the run's record limit (`remora run -l`) are sent to the server as part of the staging statement whenever Remora can guarantee they prune nothing the run would keep:
+A consumer's filters, the filters an API or queue request carries, and the run's record limit (`npx @forzalabs/remora run -l`) are sent to the server as part of the staging statement whenever Remora can guarantee they prune nothing the run would keep:
 
 ```sql
 SELECT "id", "country", "score" FROM "public"."accounts" WHERE "country" IN ('Italy', 'Spain') LIMIT 100
@@ -994,17 +1032,9 @@ This is an optimization and nothing else: every filter is applied per record and
 
 Anything that does not qualify is simply read and narrowed locally, exactly as before. Set `"disablePushdown": true` on the producer to turn both off.
 
-### **Direct Access**
+### **Read-Only Access**
 
-Remora queries the SQL source directly — it builds `SELECT <dimensions> FROM <sqlTable>`, projecting the producer's dimensions in declaration order. Set `direct: true` to signal that Remora has read-only access to the source and should query it as-is (recommended for customer-cloud deployments where Remora holds read-only permissions).
-
-```json
-{
-  "settings": {
-    "sqlTable": "customer_orders",
-    "direct": true}
-}
-```
+Remora queries the SQL source directly — it builds `SELECT <dimensions> FROM <sqlTable>`, projecting the producer's dimensions in declaration order, and creates no view or table, so read-only access to the table is enough.
 
 ### **Example Configurations**
 
@@ -1017,8 +1047,8 @@ Remora queries the SQL source directly — it builds `SELECT <dimensions> FROM <
   "description": "Healthcare claims from data warehouse",
   "source": "redshift-warehouse",
   "settings": {
-    "sqlTable": "claims",
-    "direct": true},
+    "sqlTable": "claims"
+  },
   "dimensions": [
     {
       "name": "claim_id",
@@ -1044,8 +1074,7 @@ Remora queries the SQL source directly — it builds `SELECT <dimensions> FROM <
       "name": "amount",
       "type": "number"
     }
-  ],
-  "_version": 1
+  ]
 }
 ```
 
@@ -1067,8 +1096,7 @@ Delta Share producers access shared datasets through the Delta Share protocol.
     "sqlTable": "shared_table_name",
     "fileType": "PARQUET"
   },
-  "dimensions": [/* field definitions */ ],
-  "_version": 1
+  "dimensions": [/* field definitions */ ]
 }
 ```
 
@@ -1120,8 +1148,7 @@ Delta Share producers access shared datasets through the Delta Share protocol.
       "type": "string",
       "description": "Patient location state"
     }
-  ],
-  "_version": 1
+  ]
 }
 ```
 
@@ -1160,8 +1187,7 @@ If the API returns `{ "size": 10, "success": true, "result": [ ... ] }`, point `
     { "name": "user_id", "type": "string", "pk": true },
     { "name": "username", "type": "string" },
     { "name": "email", "type": "string", "classification": ["PII"], "mask": "mask" }
-  ],
-  "_version": 1
+  ]
 }
 ```
 
@@ -1190,7 +1216,7 @@ Dimensions define the structure and characteristics of data fields in your produ
 | Property | Required | Description | Values |
 | --- | --- | --- | --- |
 | `name` | ✅ | Field name in Remora | Any valid identifier |
-| `description` | ❌ | Field description. No runtime effect, but it is shown under the dimension in `remora ui-preview` and the field filter matches it | Descriptive text |
+| `description` | ❌ | Field description. No runtime effect, but it is shown under the dimension in `npx @forzalabs/remora ui-preview` and the field filter matches it | Descriptive text |
 | `type` | ✅ | Data type. Omitted only on a repeating group, which produces no column of its own | `string`, `number`, `datetime`, `boolean` |
 | `alias` | ❌ | Source column/field name | Source-specific field name |
 | `pk` | ❌ | Primary key indicator | `true`, `false` (default) |
@@ -1660,13 +1686,13 @@ Remora can automatically discover field schemas from your data sources.
 
 ```bash
 # Discover the schema and merge the fields into the producer's dimensions
-remora discover producer-name
+npx @forzalabs/remora discover producer-name
 
 # Rewrite the dimensions from the source instead of merging into them
-remora discover producer-name --replace
+npx @forzalabs/remora discover producer-name --replace
 ```
 
-A producer can be authored with **no dimensions at all** — `"dimensions": []`, which is what `create-producer` writes — and filled in by the first `remora discover`. Nothing to place first, nothing to delete afterwards. A producer that still declares none is refused when it is run or sampled, naming the command above.
+A producer can be authored with **no dimensions at all** — `"dimensions": []`, which is what `create-producer` writes — and filled in by the first `npx @forzalabs/remora discover`. Nothing to place first, nothing to delete afterwards. A producer that still declares none is refused when it is run or sampled, naming the command above.
 
 Where the fields come from depends on the source:
 
@@ -1705,10 +1731,10 @@ A column a SQL table declares as `NOT NULL` also gets `"nullable": false`, since
 ### **Rewriting Instead of Merging**
 
 ```bash
-remora discover producer-name --replace
+npx @forzalabs/remora discover producer-name --replace
 ```
 
-`--replace` rebuilds the dimension list from the source: a dimension the source has no field for is **dropped**, and a declared type the source disagrees with is **overwritten**. Everything hand-written on the dimensions goes with it, so this is for one situation — a column that is gone upstream, which a merge keeps and only a rewrite deletes. Bootstrapping does not need it: `create-producer` writes an empty `dimensions` list, and a plain `remora discover` fills it.
+`--replace` rebuilds the dimension list from the source: a dimension the source has no field for is **dropped**, and a declared type the source disagrees with is **overwritten**. Everything hand-written on the dimensions goes with it, so this is for one situation — a column that is gone upstream, which a merge keeps and only a rewrite deletes. Bootstrapping does not need it: `create-producer` writes an empty `dimensions` list, and a plain `npx @forzalabs/remora discover` fills it.
 
 Dimensions the source could never describe are kept even here: a [`sourceFilename`](#dimension-properties) dimension holds the name of the file it was read from, not a field of the data, so no discovery can speak for it.
 
@@ -1722,7 +1748,7 @@ After auto-discovery, manually refine the schema:
 4. **Set primary keys** for unique identifiers
 5. **Add descriptions** for business context
 
-All of it survives the next `remora discover` — that is what the merge above is for. Re-run discovery whenever the source gains a column.
+All of it survives the next `npx @forzalabs/remora discover` — that is what the merge above is for. Re-run discovery whenever the source gains a column.
 
 **Before Refinement:**
 
@@ -1754,20 +1780,20 @@ All of it survives the next `remora discover` — that is what the merge above i
 
 ```bash
 # Compile & validate all resource configurations in the project
-remora compile
+npx @forzalabs/remora compile
 
 # Validate a single producer (checks its config against its source)
-remora verify producer-name
+npx @forzalabs/remora verify producer-name
 ```
 
 ### **Producer Testing**
 
 ```bash
 # Read a few records from the producer to inspect the extracted data
-remora sample producer-name
+npx @forzalabs/remora sample producer-name
 
 # Show a specific number of sample rows
-remora sample producer-name -s 10
+npx @forzalabs/remora sample producer-name -s 10
 ```
 
 The rows come back exactly as the producer reads them: dimensions renamed to their declared names,
@@ -1802,17 +1828,7 @@ run — sampling never shows a masked value in the clear.
 
 ### **SQL-Based Producers**
 
-1. **Use direct access** for simple queries
-    
-    ```json
-    {
-      "settings": {
-        "direct": true,
-        "sqlTable": "optimized_table"
-      }
-    }
-    ```
-    
+1. **Declare only the columns you need**: a SQL producer selects exactly its dimensions
 2. **Index source tables** for better query performance
 3. **Limit data with WHERE clauses** in custom SQL
 
@@ -1833,17 +1849,6 @@ Configure memory settings in your project configuration:
 ---
 
 ## **Migration and Versioning**
-
-### **Producer Versioning**
-
-Update the `_version` field when making significant changes:
-
-```json
-{
-  "name": "customer-data",
-  "_version": 2
-}
-```
 
 ### **Schema Evolution**
 
@@ -1889,7 +1894,7 @@ Maintain backwards compatibility by:
 
 ### **Performance**
 
-1. **Use direct access** when possible
+1. **Declare only the dimensions you need**
 2. **Limit data scope** with filters
 3. **Index source tables** for better performance
 4. **Monitor query performance** in production
@@ -1946,10 +1951,10 @@ Error: Cannot convert 'abc' to number for field 'amount'
 **Permission Denied:**
 
 ```
-Error: Insufficient permissions to create view
+Error: permission denied for relation claims
 ```
 
-- Use `"direct": true` for read-only access
+- Grant the source's user `SELECT` on the table: a SQL producer needs read access only
 - Check database permissions
 - Verify source credentials
 
@@ -1968,9 +1973,9 @@ Enable detailed logging in project configuration:
 ### **Support Resources**
 
 - **Schema validation**: Automatic validation against JSON schemas
-- **CLI help**: Run `remora --help` for command documentation
+- **CLI help**: Run `npx @forzalabs/remora --help` for command documentation
 - **Error messages**: Include specific guidance for resolution
-- **Discovery tools**: Use `remora discover` for schema generation
+- **Discovery tools**: Use `npx @forzalabs/remora discover` for schema generation
 
 ---
 
@@ -2011,8 +2016,7 @@ Enable detailed logging in project configuration:
       "name": "sale_date",
       "type": "datetime"
     }
-  ],
-  "_version": 1
+  ]
 }
 ```
 
@@ -2025,8 +2029,8 @@ Enable detailed logging in project configuration:
   "description": "Healthcare claims from data warehouse",
   "source": "redshift-warehouse",
   "settings": {
-    "sqlTable": "claims",
-    "direct": true},
+    "sqlTable": "claims"
+  },
   "dimensions": [
     {
       "name": "claim_id",
@@ -2071,8 +2075,7 @@ Enable detailed logging in project configuration:
       "type": "number",
       "description": "Amount allowed by insurance"
     }
-  ],
-  "_version": 1
+  ]
 }
 ```
 
@@ -2123,7 +2126,6 @@ Enable detailed logging in project configuration:
       "type": "number",
       "description": "Response time in milliseconds"
     }
-  ],
-  "_version": 1
+  ]
 }
 ```

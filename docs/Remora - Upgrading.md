@@ -2,17 +2,17 @@
 
 ## **Overview**
 
-When a release renames or drops a config field, the CLI keeps reading the old shape for a while and warns about it on every load. `remora migrate` rewrites your project's files to the shape the installed CLI expects, so the warnings stop and nothing is left to edit by hand.
+When a release renames or drops a config field, the CLI keeps reading the old shape for a while and warns about it on every load. `npx @forzalabs/remora migrate` rewrites your project's files to the shape the installed CLI expects, so the warnings stop and nothing is left to edit by hand.
 
 After installing a new version of the CLI, run it from the folder that holds `remora/`:
 
 ```bash
-remora migrate --dry-run   # see what would change
-remora migrate             # pick the updates and apply them
-remora compile             # check the updated project
+npx @forzalabs/remora migrate --dry-run  # see what would change
+npx @forzalabs/remora migrate            # pick the updates and apply them
+npx @forzalabs/remora compile            # check the updated project
 ```
 
-You can tell a project needs it when a warning ends with `run "remora migrate" to fix`, or when `remora compile` closes with a line saying so.
+You can tell a project needs it when a warning ends with `run "npx @forzalabs/remora migrate" to fix`, or when `npx @forzalabs/remora compile` closes with a line saying so.
 
 ---
 
@@ -28,8 +28,19 @@ Each update is a migration with a stable id and the CLI version that introduced 
 | `consumer-linecount-to-meta` | 2.11.0 | Rewrites `"lineCount": true` as `"meta": "lineCount"` on consumer fields |
 | `consumer-project-to-domains` | 3.1.0 | Rewrites a consumer's `"project": "x"` as `"domains": ["x"]` |
 | `readme-refresh` | 3.1.0 | Replaces `remora/README.md` with the README of the installed CLI |
+| `project-var-references` | 3.3.0 | Rewrites a `{VAR}` reference as `${VAR}` in `settings.API_QUEUE.deadLetterQueue` |
+| `source-var-references` | 3.3.0 | Rewrites a `{VAR}` reference as `${VAR}` in a source's `authentication` |
+| `producer-var-references` | 3.3.0 | Rewrites a `{VAR}` reference as `${VAR}` in a dimension's `mask` |
+| `producer-drop-direct` | 3.3.0 | Removes `direct` from producer `settings`; it did nothing |
+| `consumer-var-references` | 3.3.0 | Rewrites a `{VAR}` reference as `${VAR}` in a QUEUE trigger's credentials and `endpoint` |
+| `source-drop-version` | 3.3.0 | Removes `_version` from sources; nothing reads it |
+| `producer-drop-version` | 3.3.0 | Removes `_version` from producers; nothing reads it |
+| `consumer-drop-version` | 3.3.0 | Removes `_version` from consumers; nothing reads it |
+| `project-remora-version` | 3.3.0 | Adds `remora` to `project.json`, or raises it, to the lowest Remora version that runs the project as updated |
 
-A missing `.gitignore`, `.env` or `remora/README.md` is left alone.
+`project-remora-version` comes along with any other update you pick: `remora` is raised as far as the applied updates need and never lowered, so a worker still on an older Remora refuses the project instead of failing on it. See **Remora - Deploying**.
+
+A missing `.gitignore`, `.env` or `remora/README.md` is left alone. The `{VAR}` rewrites touch a value only when the whole of it is one reference, such as `"{DB_PASSWORD}"`; `{date}`, `{executionId}` and `{consumerName}` are run templates and stay as written.
 
 **Example.** A consumer written before 3.1.0:
 
@@ -44,7 +55,7 @@ A missing `.gitignore`, `.env` or `remora/README.md` is left alone.
 }
 ```
 
-after `remora migrate`:
+after `npx @forzalabs/remora migrate`:
 
 ```json
 {
@@ -74,8 +85,8 @@ Only the changed keys move. Indentation, key order, line endings and everything 
 Off a terminal (CI, scripts) or with `--json`, nothing is asked: pass `--all` or `--only`, or `migrate` lists the updates and exits with code 1. `--dry-run` combines with `--only` to show just those changes.
 
 ```bash
-remora migrate --only consumer-project-to-domains --dry-run
-remora migrate --all --json
+npx @forzalabs/remora migrate --only consumer-project-to-domains --dry-run
+npx @forzalabs/remora migrate --all --json
 ```
 
 A project that is already current prints one line and exits 0. Running `migrate` a second time changes nothing.
@@ -90,7 +101,7 @@ A project that is already current prints one line and exits 0. Running `migrate`
 
 ## **Files It Will Not Rewrite**
 
-**A file that needs a hand edit.** A file setting both the old and the new shape, such as a consumer with both `project` and `domains`, is listed first as needing a hand edit and left unchanged; `remora compile` stops on it until you remove one. A file that does not parse, or sets the same key twice, is listed the same way.
+**A file that needs a hand edit.** A file setting both the old and the new shape, such as a consumer with both `project` and `domains`, is listed first as needing a hand edit and left unchanged; `npx @forzalabs/remora compile` stops on it until you remove one. A file that does not parse, or sets the same key twice, is listed the same way.
 
 **A README you edited.** When `remora/README.md` is not a copy of any README Remora shipped, `migrate` asks whether to overwrite it, write the current one beside it as `remora/README.remora.md`, or skip it. `--all` and `--only` write `README.remora.md` and leave yours untouched.
 
@@ -100,4 +111,4 @@ A project that is already current prints one line and exits 0. Running `migrate`
 
 ## **Changes Without a Migration**
 
-A migration exists only where the rewrite is mechanical and keeps the meaning. Other breaking changes are described in the release notes' **Upgrading** line for the release that made them, and `remora compile` names each one it finds.
+A migration exists only where the rewrite is mechanical and keeps the meaning. Other breaking changes are described in the release notes' **Upgrading** line for the release that made them, and `npx @forzalabs/remora compile` names each one it finds.

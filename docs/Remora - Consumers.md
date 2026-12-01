@@ -32,8 +32,7 @@ All consumers follow this basic structure:
   "split": {/* break the output into several files */ },
   "metadata": {/* custom tags */ },
   "domains": ["domain-name"],
-  "schema": "schema-name",
-  "_version": 1
+  "schema": "schema-name"
 }
 ```
 
@@ -68,8 +67,7 @@ The most basic consumer selects all fields from a single producer:
   ],
   "outputs": [
     { "format": "JSON", "exportDestination": "destination" }
-  ],
-  "_version": 1
+  ]
 }
 ```
 
@@ -93,8 +91,7 @@ Select specific fields with aliases and transformations:
   ],
   "outputs": [
     { "format": "JSON", "exportDestination": "local-output" }
-  ],
-  "_version": 1
+  ]
 }
 ```
 
@@ -190,7 +187,7 @@ Fields define which data columns to include in the consumer output and how to tr
 | Property | Required | Description | Example |
 | --- | --- | --- | --- |
 | `key` | ✅ | Field name from producer, `*` for all, or a pattern holding a `*` (see [Pattern Keys](#pattern-keys)) | `"customer_id"`, `"*"`, `"addr*Street"` |
-| `description` | ❌ | Optional human-readable description of the field. No runtime effect, but it is shown under the field in `remora ui-preview` and the field filter matches it | Descriptive text |
+| `description` | ❌ | Optional human-readable description of the field. No runtime effect, but it is shown under the field in `npx @forzalabs/remora ui-preview` and the field filter matches it | Descriptive text |
 | `alias` | ❌ | New name for the field in output. A template when the key is a pattern | `"Customer ID"`, `"street_*"`, `"{key}_iso"` |
 | `from` | ❌ | Producer to get field from (for ambiguous fields) | `"customers"`, `"orders"` |
 | `transform` | ❌ | Data transformations to apply | Transformation objects |
@@ -326,7 +323,7 @@ Notes:
 
 | Value | What the field holds | Type |
 | --- | --- | --- |
-| `executionId` | The id of the run that wrote the record, the same on every record of the run. It is the id `remora report` shows, and the one `{executionId}` renders in an [`exportPrefix`](#a-folder-per-run-exportprefix) or a [`call-api`](#call-an-api-call-api) body | string |
+| `executionId` | The id of the run that wrote the record, the same on every record of the run. It is the id `npx @forzalabs/remora report` shows, and the one `{executionId}` renders in an [`exportPrefix`](#a-folder-per-run-exportprefix) or a [`call-api`](#call-an-api-call-api) body | string |
 | `lineCount` | The 1-based source line of the record. It stays the line of the source file even when the file is processed in parallel across several workers | number |
 
 A consumer started by a [`run-consumer`](#run-consumers) action is a run of its own, so its `executionId` is its own, not its parent's.
@@ -851,7 +848,7 @@ so the string in the configuration is not what makes the match fail:
 A consumer run started by the execute-consumer API or by the project's `API_QUEUE` may carry an
 `options` object asking for **more filters** and a **record limit** on top of what the consumer
 already declares. The invocation's filters are applied alongside the consumer's own, and the limit
-caps the output records exactly as `remora run --limit` does.
+caps the output records exactly as `npx @forzalabs/remora run --limit` does.
 
 ```json
 {
@@ -922,7 +919,7 @@ A filter is pushed only when it can mean exactly the same thing at the source:
 
 Boolean columns are never pushed.
 
-The **record limit** (`remora run -l`, or `limit` on an API/queue request) is pushed on a stricter
+The **record limit** (`npx @forzalabs/remora run -l`, or `limit` on an API/queue request) is pushed on a stricter
 rule, because a bounded read is only sound when every row read reaches the output. It is dropped
 whenever anything between the source and the export can *drop* a record: any filter at all (a
 bounded read could have fetched exactly the rows the filter rejects), `distinct`, `distinctOn`,
@@ -1004,6 +1001,15 @@ consumer over the same producers.
 | `trigger` | ❌ | Automated execution triggers | Trigger configuration |
 | `onSuccess` | ❌ | Actions to perform on successful export | Action array |
 | `onError` | ❌ | Actions to perform on export error | Action array |
+
+**Environment variables.** Any string in an output can read an environment variable as `${VAR}`, in
+whole or in part, the same way a source's `authentication` does: `"exportPrefix": "${TEAM}/{date}/"`.
+`${VAR:-default}` gives a fallback and `$${` is a literal `${`. The single-brace `{date}`,
+`{executionId}` and the like stay run templates, so the older `{VAR}` form is never read in an output.
+A variable that is not set, with no default, fails `npx @forzalabs/remora compile` and the run, naming it and the
+field. Kept as written: the names of other resources (`exportDestination`, `moveToDestination`, a
+`call-api` `source`, the `consumers` of a `run-consumer`), and the `trigger`, whose QUEUE metadata
+reads its own variables (see [Queue Triggers](#queue-triggers)).
 
 ### **Output Formats**
 
@@ -1089,7 +1095,7 @@ Keys come out in **field declaration order** at every level, a `hidden` field is
 
 Anything computed stays a field `transform`. A prefix, a cast, a concatenation all already exist and keep working, which is why a path never needs an expression of its own.
 
-A constant is an ordinary `fixed` field with a `default` and a `path`, so it is visible to `compile`, to the lineage and to `remora ui-preview` like every other field.
+A constant is an ordinary `fixed` field with a `default` and a `path`, so it is visible to `compile`, to the lineage and to `npx @forzalabs/remora ui-preview` like every other field.
 
 ### **Grouping Records into One Document**
 
@@ -1111,7 +1117,7 @@ Keys are the field's **output name** — the alias where one is set — and they
 
 A start date taken from the first line is an aggregation, and this says so in place. It sits on the field rather than on the output so that one aggregating field does not disarm the check across the other forty. "First" is the first record read, which the engine's ordering keeps stable.
 
-**`limit` counts documents** on a grouped consumer — `remora run <name> -l 10` returns ten documents, not ten records. For the same reason a grouped run reads its source whole: a limit pushed down to the source would cut a group in half and ship a document missing the lines it never read.
+**`limit` counts documents** on a grouped consumer — `npx @forzalabs/remora run <name> -l 10` returns ten documents, not ten records. For the same reason a grouped run reads its source whole: a limit pushed down to the source would cut a group in half and ship a document missing the lines it never read.
 
 ### **Wrapping the File in One Bundle**
 
@@ -1149,7 +1155,7 @@ The wrapper may declare the entries' key itself as an empty array, which is how 
 
 ### **What a Document Output Cannot Declare**
 
-All of it is knowable from the configuration, so all of it is refused by `remora compile` rather than found part-way through a run with half a file already written:
+All of it is knowable from the configuration, so all of it is refused by `npx @forzalabs/remora compile` rather than found part-way through a run with half a file already written:
 
 | Rejected | Why |
 | --- | --- |
@@ -1207,8 +1213,7 @@ FHIR wants it nested, and a FHIR resource is **configuration here, not a concept
       "exportName": "fhir-claims",
       "groupBy": ["claim_id", "line_no"]
     }
-  ],
-  "_version": 1
+  ]
 }
 ```
 
@@ -1439,7 +1444,6 @@ The receivers that read by column also write their numbers by column: an amount 
 - **A field declaring `sign` is a signed field, so a positive value is written in the form the mode declares** — `123A`, `+123`, `123+` — never as bare digits.
 - Declared on the output, not taken from the producer: the file you write is not the file you read, and a value can reach the output from anywhere. Declare the same `scale` and `sign` on both sides and a field read from a positional file is written back byte for byte.
 - The padding goes where the layout wants it. Under a zero fill a `leading` sign keeps the first column and the zeros go between it and the digits (`-0001234`), which is where a COBOL `SIGN LEADING SEPARATE` field carries it. So does the plain `-` of a field declaring neither: `-123.45` in 10 columns is `-000123.45`, not `000-123.45`. Any other fill goes ahead of the sign: `   -5`, not `-   5`.
-- `compile` prints both alongside the columns, since a wrong `scale` writes a plausible amount that is 10ⁿ off.
 - **A `number` field is always written in plain digits**, never in exponent form, whether it declares `scale` and `sign` or neither: `0.0000001`, not `1e-7`. A value with a fraction under `"sign": "overpunch"` without `scale` **fails the run**, since an overpunched field has nowhere to put a decimal point — declare `scale` for its fraction digits.
 
 ### **Column Order, Gaps and `start`**
@@ -1455,17 +1459,6 @@ Gaps and COBOL `FILLER` need no concept of their own — a [fixed field](#fixed-
 **`position.start` and `recordLength` are checksums.** Where you write them, `compile` recomputes them from the widths and fails if they disagree. A layout spec gives you the widths, the start columns *and* the record length, and declaring all three is what catches a field you left out: a missing 8-character filler shifts every field after it, and nothing about the resulting file looks wrong.
 
 `recordLength` is the length of the record **as written**, not the length of the copybook it came from. Where a 256-column layout is cut after the last field that carries anything, the fields past the cut are simply not declared — not padded to. Every record is then exactly `recordLength` characters, a record whose last field is null included: that field is written full width in `nullFill` and the line is never cut short.
-
-`remora compile` prints the resolved layout, so you check it against the spec once instead of counting characters:
-
-```
-FIXED layout of consumer "claims_export"
-  record: 30 characters, 3 field(s)
-    start    end  width  field
-        1     12     12  member_id
-       13     20      8  service_date
-       21     30     10  amount  (2 implied decimal(s), overpunch sign)
-```
 
 Every problem with a layout is reported in one `compile` rather than one per run, so six fields missing a width come back as six lines. `run` and `verify` resolve the same layout before they read a producer, so a layout that does not add up fails in front of the run instead of after the whole dataset has been built.
 
@@ -1636,7 +1629,7 @@ A run then writes `inbound/3f2c9a1e-…/orders_0.csv`, and the next run a folder
 
 | Variable | Renders as |
 | --- | --- |
-| `{executionId}` | The run's id, the one `remora report` shows and a [`meta: "executionId"`](#meta-fields) field holds |
+| `{executionId}` | The run's id, the one `npx @forzalabs/remora report` shows and a [`meta: "executionId"`](#meta-fields) field holds |
 | `{consumerName}` | The consumer's `name` |
 | `{date}` | The day the run started, `YYYY-MM-DD` in UTC. A run that crosses midnight keeps its start day |
 
@@ -1649,6 +1642,8 @@ It works the same on every file destination:
 | `local` | A subfolder of the source's path, created on demand |
 
 `compile` rejects an unknown variable, a prefix starting with `/`, a `..` segment, and an `exportPrefix` on an `API` output, which writes no file.
+
+An environment variable can sit beside the run's variables: `"${TEAM}/{date}/"` puts each run under the team's folder for its day.
 
 ### **Multiple Outputs**
 
@@ -1736,8 +1731,8 @@ Configure automated execution of consumers based on schedules, API calls, or que
         "metadata": {
           "region": "us-east-1",
           "messageType": "data-update",
-          "accessKeyId": "{AWS_ACCESS_KEY_ID}",
-          "secretAccessKey": "{AWS_SECRET_ACCESS_KEY}"
+          "accessKeyId": "${AWS_ACCESS_KEY_ID}",
+          "secretAccessKey": "${AWS_SECRET_ACCESS_KEY}"
         }
       }
     }
@@ -1758,6 +1753,9 @@ Configure automated execution of consumers based on schedules, API calls, or que
 | `deadLetterQueue` | Queue URL or name where a repeatedly failing message is parked (see [Failed messages](#failed-messages)) |
 | `maxReceiveCount` | Failed deliveries tolerated before the message stops being processed. Defaults to `"5"` |
 | `endpoint` | Base URL of an SQS-compatible server to use instead of AWS — e.g. `http://localhost:9324` for a local ElasticMQ in development. A `value` given as a queue name is built against it. Omit it to talk to AWS; `REMORA_SQS_ENDPOINT` sets the same thing for every queue |
+
+The credential fields and `endpoint` read environment variables as `${VAR}`, as a source's
+`authentication` does. The older `{VAR}` form still resolves there, with a deprecation warning.
 
 **A queue belongs to one project.** On a worker serving several projects, a project whose QUEUE
 trigger or `API_QUEUE` names a queue another project already polls is refused when it loads; the
@@ -1962,11 +1960,13 @@ The body and the query can name these variables:
 | `{files}` | The names the exported files were written under, prefix included |
 | `{error}` | The failure message. `onError` only |
 
+The `path`, the body and the query can also read environment variables as `${VAR}` (see [Output Properties](#output-properties)), e.g. `"path": "/teams/${TEAM}/runs"`; the source holds the credentials.
+
 A body value that is exactly `"{files}"` or `"{recordCount}"` keeps its JSON type, a list or a number. Inside longer text every variable renders as text, a list as its items joined by commas. A run that fails before its export sends `{folder}` as `""`, `{files}` as `[]` and `{recordCount}` as `0`.
 
 **What a failure does.** With `onFailure: "fail"` a call that still fails marks the run failed, with the API's answer kept in the run's record, and the output's `onError` actions then run — so an `onError` `call-api` still tells the receiver. With `"ignore"` the failure is logged and the run stays successful. On the error path a failed call is only logged: it never replaces the run's own error.
 
-`compile` rejects a `call-api` with no `source`, one naming a source that is missing or is not `http-api`, `retries` outside `0`–`5`, and a variable the body or query can't use (`{error}` in an `onSuccess` included). `remora synth` skips every `call-api`, as it skips `move-file`, so fake data never reaches a real API.
+`compile` rejects a `call-api` with no `source`, one naming a source that is missing or is not `http-api`, `retries` outside `0`–`5`, and a variable the body or query can't use (`{error}` in an `onSuccess` included). `npx @forzalabs/remora synth` skips every `call-api`, as it skips `move-file`, so fake data never reaches a real API.
 
 ---
 
@@ -2137,7 +2137,7 @@ Add custom tags for organization and filtering:
 
 ### **Domains**
 
-Group consumers into domains, to run them together with `remora run --domain` and to scope an API
+Group consumers into domains, to run them together with `npx @forzalabs/remora run --domain` and to scope an API
 key to them. A consumer can be in several domains:
 
 ```json
@@ -2250,8 +2250,7 @@ Validate output against JSON schemas:
     "data_classification": "PHI",
     "retention_period": "7_years"
   },
-  "domains": ["healthcare-analytics"],
-  "_version": 1
+  "domains": ["healthcare-analytics"]
 }
 ```
 
@@ -2359,8 +2358,7 @@ Validate output against JSON schemas:
     "refresh_rate": "15_minutes",
     "data_classification": "internal"
   },
-  "domains": ["sales-analytics"],
-  "_version": 1
+  "domains": ["sales-analytics"]
 }
 
 ```
@@ -2406,8 +2404,7 @@ Validate output against JSON schemas:
     }
   ],
   "options": {
-    "distinct": true},
-  "_version": 1
+    "distinct": true}
 }
 ```
 
@@ -2419,31 +2416,31 @@ Validate output against JSON schemas:
 
 ```bash
 # Validate (compile) all resource configurations in the project
-remora compile
+npx @forzalabs/remora compile
 ```
 
 ### **Consumer Testing**
 
 ```bash
 # Run a single consumer
-remora run consumer-name
+npx @forzalabs/remora run consumer-name
 
 # Run with a limited number of output records (useful for a quick test)
-remora run consumer-name --limit 10
+npx @forzalabs/remora run consumer-name --limit 10
 
 # Run every consumer in a domain
-remora run --domain domain-name
+npx @forzalabs/remora run --domain domain-name
 
 # Run unrelated consumers side by side
-remora run --parallel
-remora run --domain domain-name --parallel
+npx @forzalabs/remora run --parallel
+npx @forzalabs/remora run --domain domain-name --parallel
 ```
 
 #### Running consumers side by side (`--parallel`)
 
-`remora run` runs the consumers it selects one after another. With `--parallel`, consumers that do
+`npx @forzalabs/remora run` runs the consumers it selects one after another. With `--parallel`, consumers that do
 not reference each other run side by side, and the ones that do still run one after another, in the
-order they run without the flag. `remora synth --parallel` works the same way. A failed consumer
+order they run without the flag. `npx @forzalabs/remora synth --parallel` works the same way. A failed consumer
 fails alone; the summary and the exit code are the same as without the flag.
 
 Two consumers run in turn when one reaches the other, directly or through other consumers:
@@ -2472,13 +2469,13 @@ reserve 4GB each, so on a small machine few run together until each has run once
 
 ```bash
 # See what this consumer produces, without writing anything anywhere
-remora sample consumer-name
+npx @forzalabs/remora sample consumer-name
 
 # Show a specific number of rows
-remora sample consumer-name -s 20
+npx @forzalabs/remora sample consumer-name -s 20
 ```
 
-`remora sample` on a consumer **runs its pipeline for real** — filters, field transformations,
+`npx @forzalabs/remora sample` on a consumer **runs its pipeline for real** — filters, field transformations,
 masking, unions, `distinct`, `pivot` and dataset validation all apply, exactly as in a
 run. So the rows it shows are the rows the consumer produces, always: it is a real run's output, not
 an approximation of it.
@@ -2488,7 +2485,7 @@ What it does *not* do is touch anything. A sample writes **nothing to the destin
 sample, so it stays out of your run history, out of a consumer's run list and out of its duration
 averages.
 
-The number of rows is bounded by the same limit `remora run --limit` uses, which means the cost
+The number of rows is bounded by the same limit `npx @forzalabs/remora run --limit` uses, which means the cost
 depends on what the consumer does. Where nothing between the source and the output can *drop* a
 record, the limit reaches the source itself and the read stops early, so the sample is quick whatever
 the source's size. Where something can — any filter, `distinct`, `distinctOn`, `pivot`, or a field
@@ -2508,8 +2505,8 @@ command runs. Errors are on stdout too, as lines of their own; the exit code is 
 fails, as without the flag.
 
 ```bash
-remora run consumer-name --json
-remora --json compile
+npx @forzalabs/remora run consumer-name --json
+npx @forzalabs/remora --json compile
 ```
 
 A run of one consumer reads like this (shortened):
@@ -2562,7 +2559,7 @@ Every line has a `type`:
   `type`s you do not know.
 
 `graph` still writes its diagram, `docs <topic>` its document, and `init` its questions, as they
-are; use `remora graph -f json` for a machine-readable graph.
+are; use `npx @forzalabs/remora graph -f json` for a machine-readable graph.
 
 ### **Common Validation Errors**
 
@@ -2701,24 +2698,13 @@ Enable detailed logging:
 ### **Support Resources**
 
 - **Schema validation**: Automatic validation against JSON schemas
-- **CLI help**: Run `remora --help` for command documentation
+- **CLI help**: Run `npx @forzalabs/remora --help` for command documentation
 - **Error messages**: Include specific guidance for resolution
 - **Execution stats**: Review processing statistics for optimization
 
 ---
 
 ## **Migration and Versioning**
-
-### **Consumer Versioning**
-
-Update the `_version` field when making significant changes:
-
-```json
-{
-  "name": "customer-analysis",
-  "_version": 2
-}
-```
 
 ### **Schema Evolution**
 

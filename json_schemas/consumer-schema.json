@@ -286,7 +286,7 @@
                     "meta": {
                         "type": "string",
                         "enum": ["executionId", "lineCount"],
-                        "description": "A value the engine produces rather than reads, so the field reads no producer column. 'executionId' is the run's id, the same on every record, and the id 'remora report' shows. 'lineCount' is the 1-based source line of the record, kept consistent across parallel workers. Can't be combined with 'fixed', 'copyFrom', 'lineCount' or a pattern key."
+                        "description": "A value the engine produces rather than reads, so the field reads no producer column. 'executionId' is the run's id, the same on every record, and the id 'npx @forzalabs/remora report' shows. 'lineCount' is the 1-based source line of the record, kept consistent across parallel workers. Can't be combined with 'fixed', 'copyFrom', 'lineCount' or a pattern key."
                     },
                     "lineCount": {
                         "type": "boolean",
@@ -367,7 +367,7 @@
         },
         "outputs": {
             "type": "array",
-            "description": "Where and how the consumer exports its data. Exactly one: a run stages its records in one encoding and moves that file to the destination, so a second output has nothing left to write.",
+            "description": "Where and how the consumer exports its data. Exactly one: a run stages its records in one encoding and moves that file to the destination, so a second output has nothing left to write. Any string in an output can read an environment variable as ${VAR}, with ${VAR:-default} for a fallback, except the names of other resources and the trigger; {date} and the like stay run templates.",
             "items": {
                 "type": "object",
                 "properties": {
@@ -393,7 +393,7 @@
                     },
                     "exportPrefix": {
                         "type": "string",
-                        "description": "A folder put in front of every file this output exports, rendered once per run, e.g. 'inbound/{executionId}/' (keep the trailing '/' for a folder). Variables: {executionId}, {consumerName}, {date} (YYYY-MM-DD, the run's start in UTC). It becomes the key prefix on aws-s3, part of the file name the minter signs on presigned-url, and a subfolder on local. Rejected on an API output, and when it starts with '/' or holds a '..' segment."
+                        "description": "A folder put in front of every file this output exports, rendered once per run, e.g. 'inbound/{executionId}/' (keep the trailing '/' for a folder). Variables: {executionId}, {consumerName}, {date} (YYYY-MM-DD, the run's start in UTC). It can also read an environment variable, e.g. '${TEAM}/{date}/'. It becomes the key prefix on aws-s3, part of the file name the minter signs on presigned-url, and a subfolder on local. Rejected on an API output, and when it starts with '/' or holds a '..' segment."
                     },
                     "delimiter": {
                         "type": "string",
@@ -528,11 +528,11 @@
                                     },
                                     "accessKeyId": {
                                         "type": "string",
-                                        "description": "AWS access key ID for queue authentication (for QUEUE triggers)"
+                                        "description": "AWS access key ID for queue authentication (for QUEUE triggers), e.g. '${AWS_ACCESS_KEY_ID}'"
                                     },
                                     "secretAccessKey": {
                                         "type": "string",
-                                        "description": "AWS secret access key for queue authentication (for QUEUE triggers)"
+                                        "description": "AWS secret access key for queue authentication (for QUEUE triggers), e.g. '${AWS_SECRET_ACCESS_KEY}'"
                                     },
                                     "sessionToken": {
                                         "type": "string",
@@ -679,7 +679,7 @@
         },
         "domains": {
             "type": "array",
-            "description": "Tags grouping this consumer with others in the project, for 'remora run --domain' and an API key's domain scope. A consumer can be in several; none means every domain.",
+            "description": "Tags grouping this consumer with others in the project, for 'npx @forzalabs/remora run --domain' and an API key's domain scope. A consumer can be in several; none means every domain.",
             "items": {
                 "type": "string",
                 "minLength": 1
@@ -832,7 +832,8 @@
         },
         "_version": {
             "type": "number",
-            "description": "Version number of the consumer configuration"
+            "description": "Deprecated: nothing reads it. `remora migrate` removes it.",
+            "deprecated": true
         },
         "validate": {
             "type": "array",
@@ -2050,7 +2051,7 @@
                 },
                 "path": {
                     "type": "string",
-                    "description": "If the action is 'call-api', appended to the source's url."
+                    "description": "If the action is 'call-api', appended to the source's url. It can read an environment variable as ${VAR}."
                 },
                 "body": {
                     "type": "object",

@@ -216,7 +216,7 @@ npx @forzalabs/remora synth c_quality_gaps --output ./tmp/fixtures
 
 The export itself still runs in full — format conversion, header, field positions, file splitting, FIXED layouts — so the file you get is what the destination would have received, byte for byte. `move-file` actions on `onSuccess`/`onError` are the one thing skipped: they archive and delete the producers' real source files, which a synthetic run never read. `run-consumer` actions still fire, and the consumers they start are synthesized too.
 
-With `--parallel`, consumers that do not reference each other run side by side, all reading the one generated input and each writing to its own subfolder. They are grouped exactly as `remora run --parallel` groups them (see *Running consumers side by side* in the Consumers documentation).
+With `--parallel`, consumers that do not reference each other run side by side, all reading the one generated input and each writing to its own subfolder. They are grouped exactly as `npx @forzalabs/remora run --parallel` groups them (see *Running consumers side by side* in the Consumers documentation).
 
 ---
 
@@ -267,8 +267,7 @@ With `--parallel`, consumers that do not reference each other run side by side, 
     { "name": "gap_status",   "type": "string", "synth": { "codeSet": "gap_statuses" } },
     { "name": "gender_code",  "type": "string", "synth": { "allowedValues": ["M", "F", "U"] } }
   ],
-  "settings": { "sqlTable": "quality_gaps_vw" },
-  "_version": 1
+  "settings": { "sqlTable": "quality_gaps_vw" }
 }
 ```
 

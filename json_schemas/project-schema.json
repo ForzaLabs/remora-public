@@ -11,12 +11,18 @@
         },
         "name": {
             "type": "string",
-            "description": "Name of the remora project"
+            "pattern": "[A-Za-z0-9]",
+            "description": "Name of the remora project. It must hold at least one letter or digit: lower-cased, with every other character turned into \"-\", it names the project on a worker, its folder, its archive and its private variables' prefix"
         },
         "version": {
             "type": "string",
             "pattern": "^\\d+\\.\\d+\\.\\d+$",
             "description": "Version of the project in semver format"
+        },
+        "remora": {
+            "type": "string",
+            "pattern": "^\\d+\\.\\d+\\.\\d+$",
+            "description": "Lowest Remora version that can run this project, e.g. \"3.3.0\". An older CLI or worker refuses to load it and says to upgrade. init writes the installed version and migrate raises it as far as its updates need; raise it by hand when the project starts using a newer feature"
         },
         "description": {
             "type": "string",
@@ -112,6 +118,7 @@
             "$schema": "https://raw.githubusercontent.com/ForzaLabs/remora-public/refs/heads/main/json_schemas/project-schema.json",
             "name": "analytics-project",
             "version": "1.0.0",
+            "remora": "3.3.0",
             "description": "Analytics data processing project",
             "settings": {
                 "SQL_MAX_QUERY_ROWS": 10000,

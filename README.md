@@ -5,8 +5,7 @@ describe each stage as JSON; Remora reads, reshapes and writes the data. There i
 to write.
 
 ```bash
-npm install -g @forzalabs/remora
-remora init
+npx @forzalabs/remora init
 ```
 
 This repository is a published mirror of the Remora source tree's public material: the JSON Schemas
@@ -16,7 +15,7 @@ Code. It holds no part of the Remora program.
 ## Claude Code plugin
 
 The `remora` plugin teaches Claude Code how Remora projects work, points it at the documentation
-installed with your CLI, and runs `remora compile` after each config edit so mistakes are caught at
+installed with your CLI, and runs `npx @forzalabs/remora compile` after each config edit so mistakes are caught at
 once. In Claude Code:
 
 ```text
@@ -41,7 +40,7 @@ give you completion, inline documentation and validation as you type.
 
 The schemas carry a description for every property — around 350 across the five — so they are the
 authoritative reference for what an option does and what values it accepts. They are also exactly
-what `remora compile` enforces.
+what `npx @forzalabs/remora compile` enforces.
 
 ## Documentation
 
@@ -51,7 +50,8 @@ what `remora compile` enforces.
 | [Producers](docs/Remora%20-%20Producers.md) | Reading tables and files, dimensions, fixed-width layouts, masking, discovery |
 | [Consumers](docs/Remora%20-%20Consumers.md) | Joins, fields, the 28 transformations, filters, validation, outputs and triggers |
 | [Code Sets](docs/Remora%20-%20Code%20Sets.md) | Reusable value lists that drive synthetic data generation |
-| [Upgrading](docs/Remora%20-%20Upgrading.md) | Bringing a project up to a new CLI version with `remora migrate` |
+| [Deploying](docs/Remora%20-%20Deploying.md) | Packaging a project and running it on a worker, including several projects on one worker |
+| [Upgrading](docs/Remora%20-%20Upgrading.md) | Bringing a project up to a new CLI version with `npx @forzalabs/remora migrate` |
 
 ## Versioning
 
@@ -59,11 +59,11 @@ This mirror tracks the latest published CLI. The same schemas and documents ship
 package, so the copy that matches the version you installed is always on your own disk:
 
 ```bash
-remora docs                                   # list them, or `remora docs consumers` to print one
+npx @forzalabs/remora docs   # list them, or `npx @forzalabs/remora docs consumers` to print one
 ls "$(npm root -g)/@forzalabs/remora/json_schemas"
 ```
 
-Prefer those when the two disagree — and run `remora compile`, which validates against them.
+Prefer those when the two disagree — and run `npx @forzalabs/remora compile`, which validates against them.
 
 ## Licence
 

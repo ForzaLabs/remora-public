@@ -33,7 +33,7 @@
         },
         "authentication": {
             "type": "object",
-            "description": "Authentication details for connecting to the data source. You can use environment variables by using the {your-env-var} notation",
+            "description": "Authentication details for connecting to the data source. Any string value can read an environment variable as ${VAR}, anywhere in it (e.g. \"https://${API_HOST}/v2\"); ${VAR:-default} falls back to the default when VAR is unset, and $${ writes a literal ${. The old whole-value {VAR} still works but is deprecated.",
             "properties": {
                 "method": {
                     "type": "string",
@@ -196,7 +196,6 @@
                 },
                 "url": {
                     "type": "string",
-                    "format": "uri",
                     "description": "Base URL for HTTP API sources"
                 },
                 "headers": {
@@ -259,7 +258,7 @@
                     "additionalProperties": {
                         "type": "string"
                     },
-                    "description": "presigned-url only. Extra fields every mint request carries, beside the file name and in the same place. Each value is a template rendered once per export run: {executionId}, {consumerName}, {date} (YYYY-MM-DD, the run's start in UTC), e.g. { \"folder\": \"{executionId}\" }. Not a secret reference: a static credential goes in headers or queryParams. A key equal to fileNameParam is rejected."
+                    "description": "presigned-url only. Extra fields every mint request carries, beside the file name and in the same place. Each value is a template rendered once per export run: {executionId}, {consumerName}, {date} (YYYY-MM-DD, the run's start in UTC), e.g. { \"folder\": \"{executionId}\" }. A ${VAR} reference resolves in them too, but a credential belongs in headers or queryParams. A key equal to fileNameParam is rejected."
                 },
                 "signedUrlMethod": {
                     "type": "string",
@@ -275,9 +274,34 @@
                 "method"
             ]
         },
+        "environments": {
+            "type": "object",
+            "description": "Overrides for this source, one per environment name. When REMORA_ENV names one, it is merged over the rest of the source: objects merge key by key, anything else is replaced. An override that changes 'engine' replaces 'authentication' whole. A source with no block for the active environment loads as written. 'npx @forzalabs/remora compile' checks every environment.",
+            "propertyNames": {
+                "pattern": "^[A-Za-z0-9_-]+$"
+            },
+            "additionalProperties": {
+                "type": "object",
+                "description": "What this environment changes. Only the keys written here differ from the base source.",
+                "additionalProperties": false,
+                "properties": {
+                    "description": {
+                        "type": "string"
+                    },
+                    "engine": {
+                        "$ref": "#/properties/engine"
+                    },
+                    "authentication": {
+                        "type": "object",
+                        "description": "Merged key by key over the base authentication, or the whole authentication when this environment changes 'engine'."
+                    }
+                }
+            }
+        },
         "_version": {
             "type": "number",
-            "description": "Version number of the source configuration"
+            "description": "Deprecated: nothing reads it. `remora migrate` removes it.",
+            "deprecated": true
         }
     },
     "required": [
@@ -307,10 +331,10 @@
             "authentication": {
                 "method": "access-secret-key",
                 "queue": "remora-execute-consumer",
-                "accountId": "{AWS_ACCOUNT_ID}",
+                "accountId": "${AWS_ACCOUNT_ID}",
                 "region": "us-east-1",
-                "accessKey": "{AWS_ACCESS_KEY_ID}",
-                "secretKey": "{AWS_SECRET_ACCESS_KEY}"
+                "accessKey": "${AWS_ACCESS_KEY_ID}",
+                "secretKey": "${AWS_SECRET_ACCESS_KEY}"
             },
             "_version": 1
         },
@@ -350,12 +374,12 @@
             "engine": "postgres",
             "authentication": {
                 "method": "username-password",
-                "host": "{PG_HOST}",
+                "host": "${PG_HOST}",
                 "port": "5432",
                 "database": "analytics",
                 "schema": "public",
-                "user": "{PG_USER}",
-                "password": "{PG_PASSWORD}"
+                "user": "${PG_USER}",
+                "password": "${PG_PASSWORD}"
             },
             "_version": 1
         },
@@ -368,7 +392,7 @@
                 "region": "eu-west-1",
                 "bucket": "analytics-exports",
                 "roleArn": "arn:aws:iam::123456789012:role/remora-s3-reader",
-                "externalId": "{REMORA_STS_EXTERNAL_ID}"
+                "externalId": "${REMORA_STS_EXTERNAL_ID}"
             },
             "_version": 1
         },
@@ -379,7 +403,7 @@
             "authentication": {
                 "method": "bearer-token",
                 "url": "https://api.example.com",
-                "bearerToken": "{API_BEARER_TOKEN}",
+                "bearerToken": "${API_BEARER_TOKEN}",
                 "headers": {
                     "Accept": "application/json"
                 },
@@ -412,8 +436,8 @@
                 "schema": "my_schema",
                 "table": "my_table",
                 "tokenEndpoint": "https://example.okta.com/oauth2/default/v1/token",
-                "clientId": "{DELTA_SHARE_CLIENT_ID}",
-                "clientSecret": "{DELTA_SHARE_CLIENT_SECRET}",
+                "clientId": "${DELTA_SHARE_CLIENT_ID}",
+                "clientSecret": "${DELTA_SHARE_CLIENT_SECRET}",
                 "scope": "delta_sharing"
             },
             "_version": 1
@@ -428,8 +452,8 @@
                 "warehouseId": "1234567890abcdef",
                 "catalog": "main",
                 "schema": "sales",
-                "clientId": "{DATABRICKS_CLIENT_ID}",
-                "clientSecret": "{DATABRICKS_CLIENT_SECRET}"
+                "clientId": "${DATABRICKS_CLIENT_ID}",
+                "clientSecret": "${DATABRICKS_CLIENT_SECRET}"
             },
             "_version": 1
         },
@@ -444,8 +468,8 @@
                 "fileNameParam": "filename",
                 "signedUrlField": "uploadUrl",
                 "tokenEndpoint": "https://example.auth.eu-west-1.amazoncognito.com/oauth2/token",
-                "clientId": "{PRESIGN_CLIENT_ID}",
-                "clientSecret": "{PRESIGN_CLIENT_SECRET}",
+                "clientId": "${PRESIGN_CLIENT_ID}",
+                "clientSecret": "${PRESIGN_CLIENT_SECRET}",
                 "scope": "uploads/write"
             },
             "_version": 1
@@ -458,10 +482,30 @@
                 "method": "api-key",
                 "url": "https://api.example.com/v1/downloads/presign",
                 "httpMethod": "GET",
-                "apiKey": "{PRESIGN_API_KEY}",
+                "apiKey": "${PRESIGN_API_KEY}",
                 "apiKeyHeader": "x-api-key",
                 "fileNameParam": "key",
                 "signedUrlField": "data.url"
+            },
+            "_version": 1
+        },
+        {
+            "name": "Claims Inbox",
+            "description": "Claim files on S3; run with REMORA_ENV=dev, they are read from a local folder instead",
+            "engine": "aws-s3",
+            "authentication": {
+                "method": "implicit",
+                "region": "us-east-1",
+                "bucket": "${CLAIMS_BUCKET}"
+            },
+            "environments": {
+                "dev": {
+                    "engine": "local",
+                    "authentication": {
+                        "method": "implicit",
+                        "path": "./sample_data"
+                    }
+                }
             },
             "_version": 1
         }

@@ -44,9 +44,22 @@ The `authentication.method` field selects how Remora connects. The methods avail
 | `username-password` | `http-api`, `postgres`, `presigned-url` | HTTP Basic authentication, or a database user and password |
 | `none` | `http-api`, `presigned-url` | No authentication (public endpoints) |
 
-> **Security tip:** never hard-code secrets. Reference environment variables with the `{ENV_VAR}` notation (e.g. `"accessKey": "{AWS_ACCESS_KEY_ID}"`), and prefer `iam`/`arn` over static keys on AWS.
+> **Security tip:** never hard-code secrets. Reference environment variables with the `${ENV_VAR}` notation (e.g. `"accessKey": "${AWS_ACCESS_KEY_ID}"`), and prefer `iam`/`arn` over static keys on AWS.
 
-**How a `{VAR}` reference resolves.** Remora looks up `<PROJECT>__VAR` first, then `VAR`. `<PROJECT>` is the project's `name`, upper-cased, with every character outside `A-Z` and `0-9` turned into `_`: project `billing` reading `{REDSHIFT_PASSWORD}` gets `BILLING__REDSHIFT_PASSWORD` if it is set, `REDSHIFT_PASSWORD` if not. On a worker serving several projects, a prefixed variable is private to its project and a bare one is shared by all of them.
+**Environment variable references.** Any string in `authentication` can read an environment variable, in whole or in part:
+
+| Write | Gives |
+| --- | --- |
+| `"${API_TOKEN}"` | the value of `API_TOKEN` |
+| `"https://${API_HOST}/v2"` | the value spliced into the string; a string can hold several references |
+| `"${AWS_REGION:-eu-west-1}"` | `eu-west-1` when `AWS_REGION` is unset or empty; `"${AWS_SESSION_TOKEN:-}"` makes a variable optional |
+| `"price in $${CURRENCY}"` | the literal text `price in ${CURRENCY}` |
+
+A reference to a variable that is not set, with no default, fails `npx @forzalabs/remora compile` and fails the run, naming the variable and the field. References are resolved only when a connection is opened, so the loaded configuration never holds the secret itself.
+
+The older whole-value `{VAR}` form still resolves, with a deprecation warning: write it as `${VAR}`. `mintParams` values are run templates, so a `{date}` there is never read as a variable.
+
+**How a `${VAR}` reference resolves.** Remora looks up `<PROJECT>__VAR` first, then `VAR`. `<PROJECT>` is the project's `name`, upper-cased, with every character outside `A-Z` and `0-9` turned into `_`: project `billing` reading `${REDSHIFT_PASSWORD}` gets `BILLING__REDSHIFT_PASSWORD` if it is set, `REDSHIFT_PASSWORD` if not. On a worker serving several projects, a prefixed variable is private to its project and a bare one is shared by all of them.
 
 - A reference containing `__` is refused: name the variable without its prefix.
 - Remora's own settings (`JWT_SECRET`, `MONGO_URI`, `REMORA_LICENCE_KEY` and the like) never resolve. The `AWS_*` variables and `REMORA_MASK_IN_DEV` still do.
@@ -67,8 +80,7 @@ Local sources connect to files on your local file system or network-accessible d
   "authentication": {
     "method": "implicit",
     "path": "/path/to/data/directory"
-  },
-  "_version": 1
+  }
 }
 ```
 
@@ -111,8 +123,7 @@ Local sources can process:
   "authentication": {
     "method": "implicit",
     "path": "./demo"
-  },
-  "_version": 1
+  }
 }
 ```
 
@@ -127,8 +138,7 @@ Local sources can process:
   "authentication": {
     "method": "implicit",
     "path": "./output"
-  },
-  "_version": 1
+  }
 }
 ```
 
@@ -155,12 +165,11 @@ AWS S3 sources connect to Amazon Simple Storage Service buckets for cloud-based 
   "authentication": {
     "method": "access-secret-key",
     "region": "aws-region",
-    "accessKey": "{AWS_ACCESS_KEY_ID}",
-    "secretKey": "{AWS_SECRET_ACCESS_KEY}",
-    "sessionToken": "{AWS_SESSION_TOKEN}",
+    "accessKey": "${AWS_ACCESS_KEY_ID}",
+    "secretKey": "${AWS_SECRET_ACCESS_KEY}",
+    "sessionToken": "${AWS_SESSION_TOKEN}",
     "bucket": "bucket-name"
-  },
-  "_version": 1
+  }
 }
 ```
 
@@ -170,10 +179,10 @@ AWS S3 sources connect to Amazon Simple Storage Service buckets for cloud-based 
 | --- | --- | --- | --- |
 | `method` | ✅ | `"access-secret-key"` for static keys, or `"iam"` / `"arn"` for IAM roles | `"access-secret-key"` |
 | `region` | ✅ | AWS region where the bucket is located | `"us-east-1"`, `"eu-west-1"` |
-| `accessKey` | ✅ | AWS Access Key ID (use environment variables) | `"{AWS_ACCESS_KEY_ID}"` |
-| `secretKey` | ✅ | AWS Secret Access Key (use environment variables) | `"{AWS_SECRET_ACCESS_KEY}"` |
+| `accessKey` | ✅ | AWS Access Key ID (use environment variables) | `"${AWS_ACCESS_KEY_ID}"` |
+| `secretKey` | ✅ | AWS Secret Access Key (use environment variables) | `"${AWS_SECRET_ACCESS_KEY}"` |
 | `bucket` | ✅ | S3 bucket name | `"my-data-bucket"` |
-| `sessionToken` | ❌ | AWS Session Token for temporary credentials | `"{AWS_SESSION_TOKEN}"` |
+| `sessionToken` | ❌ | AWS Session Token for temporary credentials | `"${AWS_SESSION_TOKEN}"` |
 
 > `method` can also be `"iam"` or `"arn"` — see [IAM Role Authentication](#iam-role-authentication) below. With those, `accessKey`/`secretKey` are not required.
 
@@ -208,7 +217,7 @@ Instead of static keys, AWS sources (`aws-s3`, `aws-redshift`, `aws-sqs`) can au
       "region": "eu-west-1",
       "bucket": "analytics-exports",
       "roleArn": "arn:aws:iam::123456789012:role/remora-s3-reader",
-      "externalId": "{REMORA_STS_EXTERNAL_ID}"
+      "externalId": "${REMORA_STS_EXTERNAL_ID}"
     }
   }
   ```
@@ -222,9 +231,9 @@ Instead of static keys, AWS sources (`aws-s3`, `aws-redshift`, `aws-sqs`) can au
   "authentication": {
     "method": "access-secret-key",
     "region": "us-east-1",
-    "accessKey": "{AWS_ACCESS_KEY_ID}",
-    "secretKey": "{AWS_SECRET_ACCESS_KEY}",
-    "sessionToken": "{AWS_SESSION_TOKEN}",
+    "accessKey": "${AWS_ACCESS_KEY_ID}",
+    "secretKey": "${AWS_SECRET_ACCESS_KEY}",
+    "sessionToken": "${AWS_SESSION_TOKEN}",
     "bucket": "my-data-bucket"
   }
 }
@@ -276,11 +285,10 @@ Your AWS credentials need the following S3 permissions:
   "authentication": {
     "method": "access-secret-key",
     "region": "us-east-1",
-    "accessKey": "{AWS_ACCESS_KEY_ID}",
-    "secretKey": "{AWS_SECRET_ACCESS_KEY}",
+    "accessKey": "${AWS_ACCESS_KEY_ID}",
+    "secretKey": "${AWS_SECRET_ACCESS_KEY}",
     "bucket": "company-data-lake"
-  },
-  "_version": 1
+  }
 }
 ```
 
@@ -295,11 +303,10 @@ Your AWS credentials need the following S3 permissions:
   "authentication": {
     "method": "access-secret-key",
     "region": "us-west-2",
-    "accessKey": "{ARCHIVE_ACCESS_KEY}",
-    "secretKey": "{ARCHIVE_SECRET_KEY}",
+    "accessKey": "${ARCHIVE_ACCESS_KEY}",
+    "secretKey": "${ARCHIVE_SECRET_KEY}",
     "bucket": "historical-data-archive"
-  },
-  "_version": 1
+  }
 }
 ```
 
@@ -326,13 +333,12 @@ AWS Redshift sources connect to Amazon Redshift data warehouses for SQL-based an
   "authentication": {
     "method": "access-secret-key",
     "region": "aws-region",
-    "accessKey": "{AWS_ACCESS_KEY_ID}",
-    "secretKey": "{AWS_SECRET_ACCESS_KEY}",
-    "sessionToken": "{AWS_SESSION_TOKEN}",
+    "accessKey": "${AWS_ACCESS_KEY_ID}",
+    "secretKey": "${AWS_SECRET_ACCESS_KEY}",
+    "sessionToken": "${AWS_SESSION_TOKEN}",
     "database": "database-name",
     "workgroup": "workgroup-name"
-  },
-  "_version": 1
+  }
 }
 ```
 
@@ -342,11 +348,11 @@ AWS Redshift sources connect to Amazon Redshift data warehouses for SQL-based an
 | --- | --- | --- | --- |
 | `method` | ✅ | `"access-secret-key"` for static keys, or `"iam"` / `"arn"` for IAM roles | `"access-secret-key"` |
 | `region` | ✅ | AWS region where Redshift cluster is located | `"us-east-1"`, `"eu-west-1"` |
-| `accessKey` | ✅ | AWS Access Key ID (use environment variables) | `"{AWS_ACCESS_KEY_ID}"` |
-| `secretKey` | ✅ | AWS Secret Access Key (use environment variables) | `"{AWS_SECRET_ACCESS_KEY}"` |
+| `accessKey` | ✅ | AWS Access Key ID (use environment variables) | `"${AWS_ACCESS_KEY_ID}"` |
+| `secretKey` | ✅ | AWS Secret Access Key (use environment variables) | `"${AWS_SECRET_ACCESS_KEY}"` |
 | `database` | ✅ | Redshift database name | `"analytics_db"`, `"data_warehouse"` |
 | `workgroup` | ✅ | Redshift workgroup name | `"primary"`, `"analytics-workgroup"` |
-| `sessionToken` | ❌ | AWS Session Token for temporary credentials | `"{AWS_SESSION_TOKEN}"` |
+| `sessionToken` | ❌ | AWS Session Token for temporary credentials | `"${AWS_SESSION_TOKEN}"` |
 
 ### **IAM Permissions Required**
 
@@ -391,12 +397,11 @@ Your AWS credentials need the following Redshift permissions:
   "authentication": {
     "method": "access-secret-key",
     "region": "us-east-1",
-    "accessKey": "{REDSHIFT_ACCESS_KEY}",
-    "secretKey": "{REDSHIFT_SECRET_KEY}",
+    "accessKey": "${REDSHIFT_ACCESS_KEY}",
+    "secretKey": "${REDSHIFT_SECRET_KEY}",
     "database": "analytics_db",
     "workgroup": "analytics-workgroup"
-  },
-  "_version": 1
+  }
 }
 ```
 
@@ -411,12 +416,11 @@ Your AWS credentials need the following Redshift permissions:
   "authentication": {
     "method": "access-secret-key",
     "region": "us-west-2",
-    "accessKey": "{DEV_ACCESS_KEY}",
-    "secretKey": "{DEV_SECRET_KEY}",
+    "accessKey": "${DEV_ACCESS_KEY}",
+    "secretKey": "${DEV_SECRET_KEY}",
     "database": "dev_database",
     "workgroup": "dev-workgroup"
-  },
-  "_version": 1
+  }
 }
 ```
 
@@ -439,8 +443,7 @@ page can never come back short without an error.
     { "name": "id", "type": "string", "pk": true },
     { "name": "firstName", "type": "string", "alias": "first_name" },
     { "name": "monthlySpend", "type": "number", "alias": "monthly_spend" }
-  ],
-  "_version": 1
+  ]
 }
 ```
 
@@ -449,7 +452,7 @@ page can never come back short without an error.
 ### **SQL Query Limitations**
 
 - **Maximum query rows**: `SQL_MAX_QUERY_ROWS` (default `10000`) caps the ad-hoc reads behind
-  `remora sample` and `remora discover`, which return rows in memory. It does **not** cap a run: a run
+  `npx @forzalabs/remora sample` and `npx @forzalabs/remora discover`, which return rows in memory. It does **not** cap a run: a run
   stages the whole table a page at a time, bounded by disk rather than by this setting
 - **Statement timeout**: a staging statement is polled for up to 30 minutes before it is abandoned
 - **Concurrent queries**: Limited by Redshift workgroup configuration
@@ -459,7 +462,7 @@ page can never come back short without an error.
 
 - **Index usage** in underlying tables improves query performance
 - **Workgroup sizing** affects concurrent query capacity
-- Producers query the source directly; use the producer-level `direct: true` setting to signal read-only access (see the Producers guide)
+- Producers query the source directly and create no view or table, so read-only access is enough (see the Producers guide)
 
 > **IAM authentication:** Redshift sources can also use `method: "iam"` (or `"arn"`). In that case supply `host`, `clusterId`, `port`, and an `iamProfile` (or `roleArn` for `arn`) instead of static keys.
 
@@ -484,15 +487,14 @@ a peering connection or a VPN) when the database is not public.
   "engine": "postgres",
   "authentication": {
     "method": "username-password",
-    "host": "{PG_HOST}",
+    "host": "${PG_HOST}",
     "port": "5432",
     "database": "analytics",
     "schema": "public",
-    "user": "{PG_USER}",
-    "password": "{PG_PASSWORD}",
+    "user": "${PG_USER}",
+    "password": "${PG_PASSWORD}",
     "sslMode": "require"
-  },
-  "_version": 1
+  }
 }
 ```
 
@@ -504,7 +506,7 @@ a peering connection or a VPN) when the database is not public.
 | `host` | ✅ | Hostname of the server or cluster endpoint | `"db.cluster-abc.eu-west-1.rds.amazonaws.com"` |
 | `database` | ✅ | Database to connect to | `"analytics"` |
 | `user` | ✅ | Database user | `"remora_reader"` |
-| `password` | ⚠️ | Required unless the method signs an IAM token. Use the `{ENV_VAR}` notation | `"{PG_PASSWORD}"` |
+| `password` | ⚠️ | Required unless the method signs an IAM token. Use the `${ENV_VAR}` notation | `"${PG_PASSWORD}"` |
 | `region` | ⚠️ | Required when the method is `"iam"` or `"arn"`, to sign the token | `"eu-west-1"` |
 | `roleArn` | ⚠️ | Required when the method is `"arn"` | `"arn:aws:iam::123456789012:role/remora-reader"` |
 | `port` | ❌ | Defaults to `5432` | `"5432"` |
@@ -512,7 +514,7 @@ a peering connection or a VPN) when the database is not public.
 | `sslMode` | ❌ | `disable`, `require` (default for a remote host) or `verify-full` | `"require"` |
 | `connectionTimeoutMs` | ❌ | Connection and handshake timeout in milliseconds, default `30000` | `10000` |
 
-⚠️ = required depending on `method`. `remora verify` reports which of these is missing for the method the source declares.
+⚠️ = required depending on `method`. `npx @forzalabs/remora verify` reports which of these is missing for the method the source declares.
 
 ### **TLS**
 
@@ -565,8 +567,7 @@ This requires IAM authentication to be enabled on the instance or cluster, a dat
     "user": "remora_reader",
     "region": "eu-west-1",
     "sslMode": "require"
-  },
-  "_version": 1
+  }
 }
 ```
 
@@ -602,12 +603,11 @@ Delta Share sources connect to Delta Share endpoints for secure data sharing acr
   "authentication": {
     "method": "bearer-token",
     "host": "https://sharing-endpoint.com/api/2.0/delta-sharing/metastores/...",
-    "bearerToken": "{DELTA_TOKEN}",
+    "bearerToken": "${DELTA_TOKEN}",
     "share": "share-name",
     "schema": "schema-name",
     "table": "table-name"
-  },
-  "_version": 1
+  }
 }
 ```
 
@@ -617,7 +617,7 @@ Delta Share sources connect to Delta Share endpoints for secure data sharing acr
 | --- | --- | --- | --- |
 | `method` | ✅ | `"bearer-token"` for a static token, or `"oidc"` for OAuth2 client-credentials | `"bearer-token"` |
 | `host` | ✅ | Delta Share endpoint URL | `"https://oregon.cloud.databricks.com/api/2.0/delta-sharing/metastores/..."` |
-| `bearerToken` | ✅ | Delta Share authentication token | `"{DELTA_TOKEN}"` |
+| `bearerToken` | ✅ | Delta Share authentication token | `"${DELTA_TOKEN}"` |
 | `share` | ✅ | Share name in Delta Share | `"analytics_share"`, `"customer_data"` |
 | `schema` | ✅ | Schema within the share | `"default"`, `"production"` |
 | `table` | ✅ | Table name within the schema | `"customer_orders"`, `"product_catalog"` |
@@ -645,8 +645,8 @@ Instead of a static `bearerToken`, Delta Share sources can use `method: "oidc"` 
     "schema": "my_schema",
     "table": "my_table",
     "tokenEndpoint": "https://example.okta.com/oauth2/default/v1/token",
-    "clientId": "{DELTA_SHARE_CLIENT_ID}",
-    "clientSecret": "{DELTA_SHARE_CLIENT_SECRET}",
+    "clientId": "${DELTA_SHARE_CLIENT_ID}",
+    "clientSecret": "${DELTA_SHARE_CLIENT_SECRET}",
     "scope": "delta_sharing"
   }
 }
@@ -662,7 +662,7 @@ Instead of a static `bearerToken`, Delta Share sources can use `method: "oidc"` 
   "authentication": {
     "method": "bearer-token",
     "host": "https://oregon.cloud.databricks.com/api/2.0/delta-sharing/metastores/<metastore-id>",
-    "bearerToken": "{DELTA_TOKEN}",
+    "bearerToken": "${DELTA_TOKEN}",
     "share": "analytics_share",
     "schema": "default",
     "table": "customer_data"
@@ -689,12 +689,11 @@ export DELTA_TOKEN=your_delta_share_token_here
   "authentication": {
     "method": "bearer-token",
     "host": "https://partner.cloud.databricks.com/api/2.0/delta-sharing/metastores/<metastore-id>",
-    "bearerToken": "{PARTNER_DELTA_TOKEN}",
+    "bearerToken": "${PARTNER_DELTA_TOKEN}",
     "share": "customer_insights",
     "schema": "public",
     "table": "demographic_data"
-  },
-  "_version": 1
+  }
 }
 ```
 
@@ -709,12 +708,11 @@ export DELTA_TOKEN=your_delta_share_token_here
   "authentication": {
     "method": "bearer-token",
     "host": "https://oregon.cloud.databricks.com/api/2.0/delta-sharing/metastores/<metastore-id>",
-    "bearerToken": "{INTERNAL_DELTA_TOKEN}",
+    "bearerToken": "${INTERNAL_DELTA_TOKEN}",
     "share": "company_analytics",
     "schema": "processed",
     "table": "quarterly_metrics"
-  },
-  "_version": 1
+  }
 }
 ```
 
@@ -747,9 +745,8 @@ as on Redshift or Postgres: `discover`, `sample`, filters and limits.
     "warehouseId": "<warehouse-id>",
     "catalog": "catalog-name",
     "schema": "schema-name",
-    "bearerToken": "{DATABRICKS_TOKEN}"
-  },
-  "_version": 1
+    "bearerToken": "${DATABRICKS_TOKEN}"
+  }
 }
 ```
 
@@ -762,15 +759,15 @@ as on Redshift or Postgres: `discover`, `sample`, filters and limits.
 | `warehouseId` | ✅ | ID of the SQL warehouse that runs the statements: the last part of its HTTP path in the warehouse's connection details | `"<warehouse-id>"` |
 | `catalog` | ✅ | Unity Catalog catalog that holds the tables | `"main"` |
 | `schema` | ❌ | Default schema for producers whose `sqlTable` is unqualified | `"sales"` |
-| `bearerToken` | ⚠️ | Required when the method is `"bearer-token"` | `"{DATABRICKS_TOKEN}"` |
-| `clientId` | ⚠️ | Required when the method is `"oidc"`: the service principal's client ID | `"{DATABRICKS_CLIENT_ID}"` |
-| `clientSecret` | ⚠️ | Required when the method is `"oidc"`: the service principal's OAuth secret | `"{DATABRICKS_CLIENT_SECRET}"` |
+| `bearerToken` | ⚠️ | Required when the method is `"bearer-token"` | `"${DATABRICKS_TOKEN}"` |
+| `clientId` | ⚠️ | Required when the method is `"oidc"`: the service principal's client ID | `"${DATABRICKS_CLIENT_ID}"` |
+| `clientSecret` | ⚠️ | Required when the method is `"oidc"`: the service principal's OAuth secret | `"${DATABRICKS_CLIENT_SECRET}"` |
 | `tokenEndpoint` | ❌ | With `"oidc"`, defaults to the workspace's own `https://<workspace-host>/oidc/v1/token` | |
 | `scope` | ❌ | With `"oidc"`, defaults to `all-apis` | `"all-apis"` |
 
-⚠️ = required depending on `method`. `remora verify` reports which of these is missing.
+⚠️ = required depending on `method`. `npx @forzalabs/remora verify` reports which of these is missing.
 
-`catalog` and `schema` can be `{VAR}` references, as every other field can.
+`catalog` and `schema` can be `${VAR}` references, as every other field can.
 
 ### **Example — service principal (OAuth M2M)**
 
@@ -784,12 +781,11 @@ as on Redshift or Postgres: `discover`, `sample`, filters and limits.
     "method": "oidc",
     "host": "<workspace-host>",
     "warehouseId": "<warehouse-id>",
-    "catalog": "{DATABRICKS_CATALOG}",
+    "catalog": "${DATABRICKS_CATALOG}",
     "schema": "sales",
-    "clientId": "{DATABRICKS_CLIENT_ID}",
-    "clientSecret": "{DATABRICKS_CLIENT_SECRET}"
-  },
-  "_version": 1
+    "clientId": "${DATABRICKS_CLIENT_ID}",
+    "clientSecret": "${DATABRICKS_CLIENT_SECRET}"
+  }
 }
 ```
 
@@ -814,8 +810,8 @@ statement.
 
 ### **Limits**
 
-- **Maximum query rows**: `SQL_MAX_QUERY_ROWS` (default `10000`) caps `remora sample` and
-  `remora discover`. It does not cap a run
+- **Maximum query rows**: `SQL_MAX_QUERY_ROWS` (default `10000`) caps `npx @forzalabs/remora sample` and
+  `npx @forzalabs/remora discover`. It does not cap a run
 - **Statement timeout**: a statement that runs for more than 30 minutes is cancelled and the run fails
 - **Cost**: each statement runs on the warehouse, and the first one starts it if it is stopped
 
@@ -835,11 +831,10 @@ HTTP API sources read data from a REST endpoint. The source holds the base `url`
   "authentication": {
     "method": "bearer-token",
     "url": "https://api.example.com",
-    "bearerToken": "{API_BEARER_TOKEN}",
+    "bearerToken": "${API_BEARER_TOKEN}",
     "headers": { "Accept": "application/json" },
     "timeout": 30000
-  },
-  "_version": 1
+  }
 }
 ```
 
@@ -849,15 +844,15 @@ HTTP API sources read data from a REST endpoint. The source holds the base `url`
 | --- | --- | --- | --- |
 | `method` | ✅ | `"none"`, `"api-key"`, `"bearer-token"`, `"username-password"` (HTTP Basic) or `"oidc"` (OAuth2 client-credentials) | `"bearer-token"` |
 | `url` | ✅ | Base URL of the API | `"https://api.example.com"` |
-| `headers` | ❌ | Custom headers sent with every request. A value can reference an environment variable; an unset one fails the request, naming the header | `{ "Accept": "application/json", "X-Tenant": "{API_TENANT}" }` |
+| `headers` | ❌ | Custom headers sent with every request. A value can reference an environment variable; an unset one fails the request, naming the header | `{ "Accept": "application/json", "X-Tenant": "${API_TENANT}" }` |
 | `queryParams` | ❌ | Default query parameters sent with every request | `{ "version": "2" }` |
 | `httpMethod` | ❌ | HTTP method (default `GET`) | `"GET"`, `"POST"` |
 | `timeout` | ❌ | Request timeout in milliseconds (default `30000`) | `30000` |
-| `bearerToken` | ❌ | Token for `bearer-token` | `"{API_BEARER_TOKEN}"` |
-| `apiKey` | ❌ | Key for `api-key` | `"{API_KEY}"` |
+| `bearerToken` | ❌ | Token for `bearer-token` | `"${API_BEARER_TOKEN}"` |
+| `apiKey` | ❌ | Key for `api-key` | `"${API_KEY}"` |
 | `apiKeyHeader` | ❌ | Header name for the API key (default `X-API-Key`) | `"X-API-Key"` |
-| `user` / `password` | ❌ | Credentials for `username-password` (HTTP Basic) | `"{API_USER}"` / `"{API_PASSWORD}"` |
-| `tokenEndpoint`, `clientId`, `clientSecret`, `scope` | ❌ | Credentials for `oidc`, as for a Delta Share source. The token is cached and refreshed before it expires | `"{API_CLIENT_SECRET}"` |
+| `user` / `password` | ❌ | Credentials for `username-password` (HTTP Basic) | `"${API_USER}"` / `"${API_PASSWORD}"` |
+| `tokenEndpoint`, `clientId`, `clientSecret`, `scope` | ❌ | Credentials for `oidc`, as for a Delta Share source. The token is cached and refreshed before it expires | `"${API_CLIENT_SECRET}"` |
 
 ### **Example — API-key authentication**
 
@@ -867,7 +862,7 @@ HTTP API sources read data from a REST endpoint. The source holds the base `url`
   "authentication": {
     "method": "api-key",
     "url": "https://api.example.com",
-    "apiKey": "{SERVICE_API_KEY}",
+    "apiKey": "${SERVICE_API_KEY}",
     "apiKeyHeader": "X-API-Key",
     "headers": { "Accept": "application/json" }
   }
@@ -917,11 +912,10 @@ The URL is minted immediately before each transfer, per file. That is deliberate
         "fileNameParam": "filename",
         "signedUrlField": "uploadUrl",
         "tokenEndpoint": "https://example.auth.eu-west-1.amazoncognito.com/oauth2/token",
-        "clientId": "{PRESIGN_CLIENT_ID}",
-        "clientSecret": "{PRESIGN_CLIENT_SECRET}",
+        "clientId": "${PRESIGN_CLIENT_ID}",
+        "clientSecret": "${PRESIGN_CLIENT_SECRET}",
         "scope": "uploads/write"
-    },
-    "_version": 1
+    }
 }
 ```
 
@@ -960,7 +954,7 @@ If your endpoint builds the key itself and wants the folder as a field of its ow
 
 The variables are the ones `exportPrefix` takes: `{executionId}`, `{consumerName}` and `{date}`. Every mint of one run sends the same values. The two can be used together or apart.
 
-- `mintParams` values are templates, not secret references. A static credential goes in `headers` or `queryParams`.
+- `mintParams` values are run templates. A `${VAR}` reference resolves in them too, but a credential belongs in `headers` or `queryParams`.
 - A key equal to `fileNameParam` is rejected, since it would overwrite the file name the URL is signed for, and so is an unknown variable.
 - When the source is read from, no run variables exist: only literal values are sent, and a `{variable}` fails the read.
 
@@ -988,12 +982,11 @@ If the signature covers headers — a `Content-Type`, any `x-amz-*` — return t
         "method": "api-key",
         "url": "https://api.example.com/v1/downloads/presign",
         "httpMethod": "GET",
-        "apiKey": "{PRESIGN_API_KEY}",
+        "apiKey": "${PRESIGN_API_KEY}",
         "apiKeyHeader": "x-api-key",
         "fileNameParam": "key",
         "signedUrlField": "data.url"
-    },
-    "_version": 1
+    }
 }
 ```
 
@@ -1022,12 +1015,11 @@ SQS sources point at an Amazon SQS queue. They are used to drive consumers from 
   "authentication": {
     "method": "access-secret-key",
     "queue": "remora-execute-consumer",
-    "accountId": "{AWS_ACCOUNT_ID}",
+    "accountId": "${AWS_ACCOUNT_ID}",
     "region": "us-east-1",
-    "accessKey": "{AWS_ACCESS_KEY_ID}",
-    "secretKey": "{AWS_SECRET_ACCESS_KEY}"
-  },
-  "_version": 1
+    "accessKey": "${AWS_ACCESS_KEY_ID}",
+    "secretKey": "${AWS_SECRET_ACCESS_KEY}"
+  }
 }
 ```
 
@@ -1038,8 +1030,8 @@ SQS sources point at an Amazon SQS queue. They are used to drive consumers from 
 | `method` | ✅ | `"access-secret-key"`, `"iam"`, or `"arn"` | `"access-secret-key"` |
 | `queue` | ✅ | Queue URL, or queue name (combined with `accountId` + `region`) | `"remora-execute-consumer"` |
 | `region` | ✅ | AWS region of the queue | `"us-east-1"` |
-| `accountId` | ❌ | AWS account ID, used to build the queue URL from a queue name | `"{AWS_ACCOUNT_ID}"` |
-| `accessKey` / `secretKey` | ❌ | Static credentials (for `access-secret-key`) | `"{AWS_ACCESS_KEY_ID}"` |
+| `accountId` | ❌ | AWS account ID, used to build the queue URL from a queue name | `"${AWS_ACCOUNT_ID}"` |
+| `accessKey` / `secretKey` | ❌ | Static credentials (for `access-secret-key`) | `"${AWS_ACCESS_KEY_ID}"` |
 | `roleArn` | ❌ | Role to assume for `arn` (see [IAM Role Authentication](#iam-role-authentication)) | `"arn:aws:iam::...:role/remora-sqs"` |
 
 ### **As the execute-consumer API queue**
@@ -1096,9 +1088,9 @@ worker's log. Configuring one is worth it for anything that has to be diagnosed 
 ```json
 {
   "authentication": {
-    "accessKey": "{AWS_ACCESS_KEY_ID}",
-    "secretKey": "{AWS_SECRET_ACCESS_KEY}",
-    "sessionToken": "{AWS_SESSION_TOKEN}"
+    "accessKey": "${AWS_ACCESS_KEY_ID}",
+    "secretKey": "${AWS_SECRET_ACCESS_KEY}",
+    "sessionToken": "${AWS_SESSION_TOKEN}"
   }
 }
 ```
@@ -1118,54 +1110,50 @@ export DEV_BUCKET_NAME=dev-data-bucket
 
 ### **Multi-Environment Configuration**
 
-**Development:**
+One source can differ per environment: S3 when deployed, a local folder on your machine. Write the
+deployed configuration as the source, and each other environment as an override under
+`environments`:
 
 ```json
 {
-  "name": "dev-data",
-  "description": "Development environment data source",
-  "engine": "local",
-  "authentication": {
-    "method": "implicit",
-    "path": "./dev-data"
-  }
-}
-```
-
-**Staging:**
-
-```json
-{
-  "name": "staging-s3",
-  "description": "Staging environment S3 bucket",
+  "name": "claims-inbox",
   "engine": "aws-s3",
   "authentication": {
-    "method": "access-secret-key",
+    "method": "implicit",
     "region": "us-east-1",
-    "accessKey": "{STAGING_ACCESS_KEY}",
-    "secretKey": "{STAGING_SECRET_KEY}",
-    "bucket": "staging-data-bucket"
+    "bucket": "${CLAIMS_BUCKET}"
+  },
+  "environments": {
+    "dev": {
+      "engine": "local",
+      "authentication": { "method": "implicit", "path": "./sample_data" }
+    },
+    "staging": {
+      "authentication": { "bucket": "claims-staging" }
+    }
   }
 }
 ```
 
-**Production:**
+`REMORA_ENV` picks the environment: with `REMORA_ENV=dev` the source above reads `./sample_data`, with
+`REMORA_ENV=staging` it reads the `claims-staging` bucket, and with `REMORA_ENV` unset it loads as
+written above the `environments` block.
 
-```json
-{
-  "name": "prod-warehouse",
-  "description": "Production data warehouse",
-  "engine": "aws-redshift",
-  "authentication": {
-    "method": "access-secret-key",
-    "region": "us-east-1",
-    "accessKey": "{PROD_ACCESS_KEY}",
-    "secretKey": "{PROD_SECRET_KEY}",
-    "database": "production_db",
-    "workgroup": "production-workgroup"
-  }
-}
-```
+- **How an override merges.** Objects merge key by key, so `staging` changes only `bucket`; any other
+  value is replaced.
+- **Changing `engine` replaces `authentication` whole.** The `dev` override above keeps none of the S3
+  fields, so write its full authentication.
+- **No block for the active environment** loads the source as written. A `REMORA_ENV` that no source
+  or producer declares logs one warning and loads every resource as written.
+- **An override cannot change `name`.** Consumers and producers keep pointing at the same source in
+  every environment.
+- **`npx @forzalabs/remora compile` checks every environment**, not only the active one, and an error found in only
+  some of them names them. `${VAR}` references in environments other than the active one are checked
+  for form only, since the machine that runs them sets them.
+- **Every run says which environment it loaded.** The archive from `npx @forzalabs/remora package` holds every
+  environment; the worker's own `REMORA_ENV` picks one.
+
+Producers take `environments` too, e.g. to read a different `fileKey` locally: see **Remora - Producers**.
 
 ---
 
@@ -1178,7 +1166,7 @@ Use the Remora CLI to validate your source configurations:
 ```bash
 # Compile & validate every resource configuration in the project
 # (includes source checks, e.g. required AWS credential fields per method)
-remora compile
+npx @forzalabs/remora compile
 ```
 
 ### **Connection Testing**
@@ -1187,7 +1175,7 @@ There is no standalone source-connectivity command. To exercise a source end-to-
 
 ```bash
 # Read a few records through a producer that uses the source
-remora sample my-producer -s 10
+npx @forzalabs/remora sample my-producer -s 10
 ```
 
 If the source is misconfigured (bad credentials, missing bucket, expired token, …) the command fails with the underlying connection error.
@@ -1266,8 +1254,8 @@ Enable debug logging in your project configuration:
 ### **Support Resources**
 
 - **Schema Validation**: All configurations are validated against JSON schemas
-- **CLI Help**: Run `remora --help` for command documentation
+- **CLI Help**: Run `npx @forzalabs/remora --help` for command documentation
 - **Error Messages**: Include specific guidance for resolution
-- **Connection errors**: Run a producer with `remora sample <producer>` to surface source connection issues
+- **Connection errors**: Run a producer with `npx @forzalabs/remora sample <producer>` to surface source connection issues
 
 ---
