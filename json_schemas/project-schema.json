@@ -110,6 +110,59 @@
                     "description": "Maximum number of items to keep in memory"
                 }
             }
+        },
+        "workers": {
+            "type": "object",
+            "description": "Deployed workers that remora worker can read, by name. The command picks --target, else the target named like REMORA_ENV, else the only one; flags override any field for one call",
+            "propertyNames": {
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]*$"
+            },
+            "additionalProperties": {
+                "type": "object",
+                "required": ["type"],
+                "properties": {
+                    "type": {
+                        "type": "string",
+                        "enum": ["aws-ecs"],
+                        "description": "Where the worker runs. aws-ecs: an ECS service, read through its CloudWatch log group and the ECS API with your own AWS credentials"
+                    }
+                },
+                "if": {
+                    "properties": { "type": { "const": "aws-ecs" } }
+                },
+                "then": {
+                    "required": ["type", "region", "cluster", "service", "logGroup"],
+                    "additionalProperties": false,
+                    "properties": {
+                        "type": { "const": "aws-ecs" },
+                        "region": {
+                            "type": "string",
+                            "minLength": 1,
+                            "description": "AWS region of the cluster and the log group, e.g. \"eu-west-1\""
+                        },
+                        "cluster": {
+                            "type": "string",
+                            "minLength": 1,
+                            "description": "Name or ARN of the ECS cluster"
+                        },
+                        "service": {
+                            "type": "string",
+                            "minLength": 1,
+                            "description": "Name of the ECS service that runs the worker"
+                        },
+                        "logGroup": {
+                            "type": "string",
+                            "minLength": 1,
+                            "description": "CloudWatch log group the worker's tasks write to"
+                        },
+                        "profile": {
+                            "type": "string",
+                            "minLength": 1,
+                            "description": "Optional AWS profile to read with, e.g. an SSO profile. Unset, the default AWS credential chain is used"
+                        }
+                    }
+                }
+            }
         }
     },
     "additionalProperties": false,
@@ -124,6 +177,15 @@
                 "SQL_MAX_QUERY_ROWS": 10000,
                 "API_QUEUE": {
                     "source": "remora-api-queue"
+                }
+            },
+            "workers": {
+                "prod": {
+                    "type": "aws-ecs",
+                    "region": "eu-west-1",
+                    "cluster": "remora",
+                    "service": "remora-worker",
+                    "logGroup": "/ecs/remora-worker"
                 }
             }
         }

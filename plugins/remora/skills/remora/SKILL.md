@@ -104,7 +104,7 @@ Prefer it when you will parse the output. Exit code is non-zero on failure.
 | `npx @forzalabs/remora migrate --dry-run` / `--all` | Rewrite configs written for an older CLI. `--json` needs `--all` |
 | `npx @forzalabs/remora report [run-id]` | Zip a run (versions, config, redacted log) for a bug report |
 | `npx @forzalabs/remora ui-preview` | Browser view of the project. Long-running: start it in the background or let the user run it |
-| `npx @forzalabs/remora package` / `npx @forzalabs/remora deploy` | Build / upload to a Remora Worker. Only when the user asks |
+| `npx @forzalabs/remora package` | Build the `.zip` a Remora Worker loads. Only when the user asks |
 
 Check `npx @forzalabs/remora <command> --help` for anything not listed here; the help is authoritative for the
 version that runs.
@@ -148,5 +148,5 @@ Assistants often produce these from outdated docs. `compile` rejects them; know 
 ## Licence
 
 Without `REMORA_LICENCE_KEY`, Remora is free for non-commercial use, and `run`, `synth`, `sample` and
-`ui-preview` print a notice saying so — that is not an error. `deploy` requires a key. Never set,
+`ui-preview` print a notice saying so — that is not an error. Never set,
 read or print the user's key.

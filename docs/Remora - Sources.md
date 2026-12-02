@@ -1062,6 +1062,11 @@ one fails without executing.
 | `source` | ✅ | Name of the `aws-sqs` source to poll |
 | `deadLetterQueue` | ❌ | Queue URL, or queue name resolved against the source's `region` and `accountId`. A failed command is moved here instead of being deleted, so it can be inspected and replayed |
 
+A message may also say who asked for the run, and why, as two string message attributes: `remoraRequestedBy`
+(e.g. the sender's AWS ARN) and `remoraRequestReason`, cut to 500 characters. The worker writes them into the run's
+record as `requestedBy`, with the sender's AWS principal id as SQS verified it, so a run can be traced to who asked.
+`npx @forzalabs/remora worker` sets both when it starts a run.
+
 ### **Failed commands**
 
 Each message on this queue is a **command**: it asks for one consumer run. So it is removed from the
@@ -1073,7 +1078,7 @@ That is the opposite of a consumer `QUEUE` trigger, where a failed message *is* 
 [Failed messages](Remora%20-%20Consumers.md) under the consumer QUEUE triggers. There is therefore no
 delivery count to bound here, only a destination: with `deadLetterQueue` set, a failed command is
 copied there (carrying `remoraSourceQueue`, `remoraSourceMessageId` and `remoraReceiveCount` as
-message attributes) and then deleted; without one, it is deleted outright and the only trace is the
+message attributes, and keeping `remoraRequestedBy` and `remoraRequestReason`) and then deleted; without one, it is deleted outright and the only trace is the
 worker's log. Configuring one is worth it for anything that has to be diagnosed or replayed.
 
 ---

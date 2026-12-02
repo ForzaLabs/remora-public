@@ -2537,6 +2537,9 @@ Every line has a `type`:
 | `message` | A notice, including the run's closing totals | `kind` (`info`, `warn`, `error` or `hint`), `text`, `detail` (extra lines) |
 | `table` | A summary, a layout, sample rows | `title`, `columns`, `rows`, `align` |
 | `log` | A log record that would have printed on the console | `level`, `message`, `stack` |
+| `worker:status` | `worker status` has read the worker (see **Remora - Deploying**) | `target`, `checkedAt`, `deployment` (`running`, `desired`, `pending`, `tasks`, `lastStop`), `tasks` (per task: `taskId`, `status`, `health`, `lastHeartbeatAt`, `heartbeatAgeMS`, `intervalMS`, `stale`, `heartbeat`) |
+| `worker:runs` | `worker runs` has read the finished runs (see **Remora - Deploying**) | `target`, `checkedAt`, `since`, `runs` (newest first; per run: `stream`, `finishedAt`, `run` with `consumer`, `status`, `elapsedMS`, `inputCount`, `outputCount`, `error`) |
+| `worker:log` | One raw line from `worker logs`, one object per line | `id`, `stream`, `taskId`, `timestamp`, `message` |
 
 - **Stages** come in this order: `prepare`, `process`, `reconcile`, `postprocess`, `export`. A run
   that only feeds another consumer has no `export`.

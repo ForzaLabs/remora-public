@@ -112,3 +112,7 @@ A project that is already current prints one line and exits 0. Running `migrate`
 ## **Changes Without a Migration**
 
 A migration exists only where the rewrite is mechanical and keeps the meaning. Other breaking changes are described in the release notes' **Upgrading** line for the release that made them, and `npx @forzalabs/remora compile` names each one it finds.
+
+| Change | What to do instead |
+| --- | --- |
+| `npx @forzalabs/remora deploy` and the worker's `/cli/.../uploaddeployment` and `/cli/.../downloaddeployment` routes are removed | Build the archive with `npx @forzalabs/remora package`, then host it where the worker's `REMORA_CONFIG_URI` points or put it in a folder under its `REMORA_DATA_PATH`. See **Remora - Deploying** |
